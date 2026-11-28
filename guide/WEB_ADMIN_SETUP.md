@@ -1,5 +1,7 @@
 # WEB_ADMIN_SETUP
 
+오구리 서버 수집과 분석 대시보드를 도입하는 개편안은 아래 문서에서 다룬다. [개편 기획](./WEB_ADMIN_PLAN.md) · [Amplitude·GA4 비교와 분석 설계](./WEB_ADMIN_ANALYTICS.md) · [화면 레이아웃](./WEB_ADMIN_LAYOUT.md)
+
 ## 목적
 - Vite + React + React Native Web 기반 Web에서 공식 웹(`/`)과 어드민 웹(`/admin`, `#/admin`)을 함께 운영한다.
 - 어드민 웹은 장소/국가/사용자/공휴일 DB를 CRUD로 관리한다.
