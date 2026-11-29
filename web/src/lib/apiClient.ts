@@ -22,6 +22,14 @@ export const clearAdminAccessToken = (): void => {
   sessionStorage.removeItem(ADMIN_ACCESS_TOKEN_STORAGE_KEY)
 }
 
+export const ADMIN_SESSION_EXPIRED = "oguri-admin-session-expired"
+
+export class ApiError extends Error {
+  constructor(public readonly status: number, message: string) {
+    super(message)
+  }
+}
+
 const request = async <TResponse>(
   path: string,
   options: RequestInit = {},
@@ -43,7 +51,18 @@ const request = async <TResponse>(
 
   if (!response.ok) {
     const errorBody = await response.text()
-    throw new Error(`API 요청 실패: ${response.status} ${errorBody}`)
+    if (response.status === 401 && includeAccessToken && getAdminAccessToken() === adminAccessToken) {
+      clearAdminAccessToken()
+      window.dispatchEvent(new Event(ADMIN_SESSION_EXPIRED))
+    }
+    let reason: string | undefined
+    try {
+      const error = JSON.parse(errorBody) as { message?: string, detail?: string }
+      reason = error.detail ?? error.message
+    } catch {
+      // HTTP errors can originate from a proxy without a JSON body.
+    }
+    throw new ApiError(response.status, reason ?? `요청을 처리하지 못했습니다. (${response.status})`)
   }
 
   if (response.status === 204) {
@@ -64,11 +83,11 @@ const request = async <TResponse>(
 }
 
 export const adminApiClient = {
-  get: <TResponse>(path: string): Promise<TResponse> => request<TResponse>(path),
+  get: <TResponse>(path: string, signal?: AbortSignal): Promise<TResponse> => request<TResponse>(path, { signal }),
   postPublic: <TResponse>(path: string, body: unknown): Promise<TResponse> =>
     request<TResponse>(path, { method: "POST", body: JSON.stringify(body) }, false),
-  post: <TResponse>(path: string, body: unknown): Promise<TResponse> =>
-    request<TResponse>(path, { method: "POST", body: JSON.stringify(body) }),
+  post: <TResponse>(path: string, body: unknown, signal?: AbortSignal): Promise<TResponse> =>
+    request<TResponse>(path, { method: "POST", body: JSON.stringify(body), signal }),
   put: <TResponse>(path: string, body: unknown): Promise<TResponse> =>
     request<TResponse>(path, { method: "PUT", body: JSON.stringify(body) }),
   delete: <TResponse>(path: string): Promise<TResponse> =>

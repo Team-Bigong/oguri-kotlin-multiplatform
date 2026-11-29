@@ -1,4 +1,5 @@
 import React from "react"
+import { enableWebsiteAnalytics } from "../acquisition/websiteAnalytics"
 import { StoreButtons } from "./components/StoreButtons"
 import {
   featureItems,
@@ -11,6 +12,7 @@ import {
 import "./official.css"
 
 export const OfficialHomePage = (): React.JSX.Element => {
+  React.useEffect(() => enableWebsiteAnalytics("official"), [])
   return (
     <div className="landingPage">
       <header className="topNavigationBar">

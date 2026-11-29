@@ -1,23 +1,28 @@
 import React from "react"
-import { useWindowDimensions, View } from "react-native"
+import { useWindowDimensions } from "react-native"
 import { AdminCropModal } from "./components/AdminCropModal"
 import { AdminDashboardView } from "./components/AdminDashboardView"
 import { AdminLoginView } from "./components/AdminLoginView"
 import { useAdminDataManagement } from "./hooks/useAdminDataManagement"
 import { useDestinationImageFormActions } from "./hooks/useDestinationImageFormActions"
 import { useDestinationImageCrop } from "./hooks/useDestinationImageCrop"
-import { styles } from "./styles/adminStyles"
+import { AdminShell } from "./AdminShell"
+import { AnalyticsPage } from "./analytics/AnalyticsPage"
+import { adminPath, interceptAdminLink, managePage, useAdminRoute } from "./adminRoute"
+import type { AdminTab } from "./types/adminLocalTypes"
 
 export const AdminApp = (): React.JSX.Element => {
   const { width: windowWidth, height: windowHeight } = useWindowDimensions()
   const isWideDesktopLayout = windowWidth >= 1360
+  const route = useAdminRoute()
+  const managementTab = managePage(route.page) ? route.page as AdminTab : null
+  const [analyticsRefresh, setAnalyticsRefresh] = React.useState(0)
 
   const {
     isAuthenticated,
     loginUsername,
     loginPassword,
     loginLoading,
-    activeTab,
     loading,
     noticeMessage,
     errorMessage,
@@ -41,7 +46,6 @@ export const AdminApp = (): React.JSX.Element => {
     filteredCountries,
     setLoginUsername,
     setLoginPassword,
-    setActiveTab,
     setDestinationListSearchKeyword,
     setMemberListSearchKeyword,
     setHolidayListSearchKeyword,
@@ -66,7 +70,7 @@ export const AdminApp = (): React.JSX.Element => {
     resetDestinationFormWithCleanup,
     loadDestinationToForm,
     loadCountryToForm
-  } = useAdminDataManagement()
+  } = useAdminDataManagement(managementTab)
 
   const {
     activeUploadTaskCount,
@@ -127,15 +131,13 @@ export const AdminApp = (): React.JSX.Element => {
   }
 
   return (
-    <View style={styles.page}>
+    <AdminShell page={route.page} href={route.href} onLogout={submitAdminLogout}
+      onRefresh={() => managementTab ? void loadAll() : setAnalyticsRefresh(value => value + 1)}>
+      {managementTab ? <div className="admin-manage">
+      {managementTab === "members" && <a href={route.href(adminPath("users"))} onClick={interceptAdminLink}>사용자 분석</a>}
       <AdminDashboardView
         isWideDesktopLayout={isWideDesktopLayout}
-        activeTab={activeTab}
-        onChangeTab={setActiveTab}
-        onReload={() => {
-          void loadAll()
-        }}
-        onLogout={submitAdminLogout}
+        activeTab={managementTab}
         loading={loading}
         noticeMessage={noticeMessage}
         errorMessage={errorMessage}
@@ -203,6 +205,7 @@ export const AdminApp = (): React.JSX.Element => {
         }}
         onLoadCountry={loadCountryToForm}
       />
+      </div> : <AnalyticsPage page={route.page} href={route.href} query={route.query} reportId={route.reportId} refresh={analyticsRefresh} />}
 
       {cropSessionState != null && cropSessionItem != null && cropImageRenderMetrics != null && (
         <AdminCropModal
@@ -222,6 +225,6 @@ export const AdminApp = (): React.JSX.Element => {
           }}
         />
       )}
-    </View>
+    </AdminShell>
   )
 }

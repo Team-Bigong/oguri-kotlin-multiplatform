@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react"
-import { adminApiClient, clearAdminAccessToken, getAdminAccessToken, setAdminAccessToken } from "../../../lib/apiClient"
+import { ADMIN_SESSION_EXPIRED, adminApiClient, clearAdminAccessToken, getAdminAccessToken, setAdminAccessToken } from "../../../lib/apiClient"
 import { deleteImageFromFirebaseStorageByUrl } from "../../../lib/firebase"
 import {
   AdminLoginResponse,
@@ -40,7 +40,6 @@ type UseAdminDataManagementResult = {
   loginUsername: string
   loginPassword: string
   loginLoading: boolean
-  activeTab: AdminTab
   loading: boolean
   noticeMessage: string
   errorMessage: string
@@ -64,7 +63,6 @@ type UseAdminDataManagementResult = {
   filteredCountries: Country[]
   setLoginUsername: React.Dispatch<React.SetStateAction<string>>
   setLoginPassword: React.Dispatch<React.SetStateAction<string>>
-  setActiveTab: React.Dispatch<React.SetStateAction<AdminTab>>
   setDestinationListSearchKeyword: React.Dispatch<React.SetStateAction<string>>
   setMemberListSearchKeyword: React.Dispatch<React.SetStateAction<string>>
   setHolidayListSearchKeyword: React.Dispatch<React.SetStateAction<string>>
@@ -91,13 +89,12 @@ type UseAdminDataManagementResult = {
   loadCountryToForm: (country: Country) => void
 }
 
-export const useAdminDataManagement = (): UseAdminDataManagementResult => {
+export const useAdminDataManagement = (activeTab: AdminTab | null): UseAdminDataManagementResult => {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(getAdminAccessToken().length > 0)
   const [loginUsername, setLoginUsername] = useState<string>("")
   const [loginPassword, setLoginPassword] = useState<string>("")
   const [loginLoading, setLoginLoading] = useState<boolean>(false)
 
-  const [activeTab, setActiveTab] = useState<AdminTab>("destinations")
   const [loading, setLoading] = useState<boolean>(false)
   const [noticeMessage, setNoticeMessage] = useState<string>("")
   const [errorMessage, setErrorMessage] = useState<string>("")
@@ -198,45 +195,62 @@ export const useAdminDataManagement = (): UseAdminDataManagementResult => {
     })
   }, [countries, countryListSearchKeyword])
 
-  const loadAll = useCallback(async () => {
-    if (!isAuthenticated) {
-      return
-    }
-
+  const loadAll = useCallback(async (signal?: AbortSignal) => {
+    if (!isAuthenticated || !activeTab) return
+    const token = getAdminAccessToken()
+    const active = () => !signal?.aborted && getAdminAccessToken() === token
     setLoading(true)
     setErrorMessage("")
-
     try {
-      const [countryList, destinationList, memberList, holidayList] = await Promise.all([
-        adminApiClient.get<Country[]>("/api/admin/v1/countries"),
-        adminApiClient.get<DestinationApiResponse[]>("/api/admin/v1/destinations"),
-        adminApiClient.get<Member[]>("/api/admin/v1/members"),
-        adminApiClient.get<PublicHolidayApiResponse[]>("/api/admin/v1/public-holidays")
-      ])
-
-      setCountries(countryList)
-      setDestinations(destinationList.map(normalizeDestination))
-      setMembers(memberList)
-      setPublicHolidays(holidayList.map(normalizePublicHoliday))
-    } catch (error) {
-      const resolvedMessage = error instanceof Error ? error.message : "데이터를 불러오지 못했습니다."
-      if (resolvedMessage.includes("401")) {
-        clearAdminAccessToken()
-        setIsAuthenticated(false)
-        setErrorMessage("관리자 세션이 만료되었습니다. 다시 로그인해주세요.")
-        return
+      switch (activeTab) {
+        case "destinations": {
+          const [countryList, destinationList] = await Promise.all([
+            adminApiClient.get<Country[]>("/api/admin/v1/countries", signal),
+            adminApiClient.get<DestinationApiResponse[]>("/api/admin/v1/destinations", signal)
+          ])
+          if (active()) {
+            setCountries(countryList)
+            setDestinations(destinationList.map(normalizeDestination))
+          }
+          break
+        }
+        case "countries": {
+          const countries = await adminApiClient.get<Country[]>("/api/admin/v1/countries", signal)
+          if (active()) setCountries(countries)
+          break
+        }
+        case "members": {
+          const members = await adminApiClient.get<Member[]>("/api/admin/v1/members", signal)
+          if (active()) setMembers(members)
+          break
+        }
+        case "holidays": {
+          const holidays = await adminApiClient.get<PublicHolidayApiResponse[]>("/api/admin/v1/public-holidays", signal)
+          if (active()) setPublicHolidays(holidays.map(normalizePublicHoliday))
+          break
+        }
       }
-      setErrorMessage(resolvedMessage)
+    } catch (error) {
+      if (active()) setErrorMessage(error instanceof Error ? error.message : "목록을 불러오지 못했습니다.")
     } finally {
-      setLoading(false)
+      if (active()) setLoading(false)
     }
-  }, [isAuthenticated])
+  }, [isAuthenticated, activeTab])
 
   useEffect(() => {
-    if (isAuthenticated) {
-      void loadAll()
+    const controller = new AbortController()
+    void loadAll(controller.signal)
+    return () => controller.abort()
+  }, [loadAll])
+
+  useEffect(() => {
+    const expire = () => {
+      setIsAuthenticated(false)
+      setErrorMessage("관리자 세션이 만료되었습니다. 다시 로그인해 주세요.")
     }
-  }, [isAuthenticated, loadAll])
+    window.addEventListener(ADMIN_SESSION_EXPIRED, expire)
+    return () => window.removeEventListener(ADMIN_SESSION_EXPIRED, expire)
+  }, [])
 
   const submitAdminLogin = useCallback(async () => {
     if (loginUsername.trim().length === 0 || loginPassword.trim().length === 0) {
@@ -641,7 +655,6 @@ export const useAdminDataManagement = (): UseAdminDataManagementResult => {
     loginUsername,
     loginPassword,
     loginLoading,
-    activeTab,
     loading,
     noticeMessage,
     errorMessage,
@@ -665,7 +678,6 @@ export const useAdminDataManagement = (): UseAdminDataManagementResult => {
     filteredCountries,
     setLoginUsername,
     setLoginPassword,
-    setActiveTab,
     setDestinationListSearchKeyword,
     setMemberListSearchKeyword,
     setHolidayListSearchKeyword,
