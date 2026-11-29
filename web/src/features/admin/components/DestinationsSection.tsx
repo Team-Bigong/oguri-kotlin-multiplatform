@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-nati
 import { Country, Destination } from "../../../types/admin"
 import { htmlFieldStyle, htmlImagePreviewStyle, htmlImageUrlLinkStyle, styles } from "../styles/adminStyles"
 import { DestinationFormState, StorageCountryOption } from "../types/adminLocalTypes"
+import { AdminManagementEditor } from "./AdminManagementEditor"
 import { ActionButton } from "./ActionButton"
 import { LabelInput } from "./LabelInput"
 
@@ -64,7 +65,42 @@ export const DestinationsSection = ({
 
   return (
     <View style={[styles.destinationsWorkspace, !isWideDesktopLayout && styles.destinationsWorkspaceStacked]}>
-      <View style={styles.destinationEditorColumn}>
+      <View style={[styles.destinationListColumn, !isWideDesktopLayout && styles.destinationListColumnStacked]}>
+        <View style={[styles.sectionCard, styles.destinationListPanel]}>
+          <Text style={styles.sectionTitle}>장소 목록</Text>
+          <Text style={styles.helperText}>오른쪽 목록에서 선택하면 왼쪽 폼으로 즉시 불러옵니다.</Text>
+          <input
+            value={destinationListSearchKeyword}
+            onChange={(event) => setDestinationListSearchKeyword(event.target.value)}
+            style={htmlFieldStyle}
+            placeholder="국가/도시/요약 검색"
+          />
+          <ScrollView style={styles.destinationListScrollArea} contentContainerStyle={styles.destinationListContainer}>
+            {filteredDestinations.map((destination) => (
+              <View style={styles.listItemCard} key={destination.id}>
+                <Text style={styles.listItemTitle}>{destination.countryName} · {destination.name}</Text>
+                <Text style={styles.listItemDescription}>{destination.summary ?? "(요약 없음)"}</Text>
+                <Text style={styles.listItemDescription}>
+                  날씨 1: {formatWeatherText(destination.weatherTemp1, destination.weatherPrecipitationMm1)}
+                </Text>
+                <Text style={styles.listItemDescription}>
+                  날씨 2: {formatWeatherText(destination.weatherTemp2, destination.weatherPrecipitationMm2)}
+                </Text>
+                <Text style={styles.listItemDescription}>이미지 {destination.images.length}장</Text>
+                <Text style={styles.listItemDescription}>체험 {destination.experiences.length}건</Text>
+                <View style={styles.rowButtonContainer}>
+                  <ActionButton label="불러오기" variant="secondary" onPress={() => onLoadDestination(destination)} />
+                  <ActionButton label="삭제" variant="danger" onPress={() => onDeleteDestination(destination.id)} />
+                </View>
+              </View>
+            ))}
+            {filteredDestinations.length === 0 && (
+              <Text style={styles.helperText}>검색 결과가 없습니다.</Text>
+            )}
+          </ScrollView>
+        </View>
+      </View>
+      <AdminManagementEditor selectedId={destinationFormState.selectedId} heading="장소 등록·편집">
         <View style={styles.sectionCard}>
           <Text style={styles.sectionTitle}>장소 추가/수정</Text>
           <View style={styles.row}>
@@ -396,43 +432,7 @@ export const DestinationsSection = ({
             <ActionButton label="폼 초기화" variant="secondary" onPress={onResetDestinationForm} />
           </View>
         </View>
-      </View>
-
-      <View style={[styles.destinationListColumn, !isWideDesktopLayout && styles.destinationListColumnStacked]}>
-        <View style={[styles.sectionCard, styles.destinationListPanel]}>
-          <Text style={styles.sectionTitle}>장소 목록</Text>
-          <Text style={styles.helperText}>오른쪽 목록에서 선택하면 왼쪽 폼으로 즉시 불러옵니다.</Text>
-          <input
-            value={destinationListSearchKeyword}
-            onChange={(event) => setDestinationListSearchKeyword(event.target.value)}
-            style={htmlFieldStyle}
-            placeholder="국가/도시/요약 검색"
-          />
-          <ScrollView style={styles.destinationListScrollArea} contentContainerStyle={styles.destinationListContainer}>
-            {filteredDestinations.map((destination) => (
-              <View style={styles.listItemCard} key={destination.id}>
-                <Text style={styles.listItemTitle}>{destination.countryName} · {destination.name}</Text>
-                <Text style={styles.listItemDescription}>{destination.summary ?? "(요약 없음)"}</Text>
-                <Text style={styles.listItemDescription}>
-                  날씨 1: {formatWeatherText(destination.weatherTemp1, destination.weatherPrecipitationMm1)}
-                </Text>
-                <Text style={styles.listItemDescription}>
-                  날씨 2: {formatWeatherText(destination.weatherTemp2, destination.weatherPrecipitationMm2)}
-                </Text>
-                <Text style={styles.listItemDescription}>이미지 {destination.images.length}장</Text>
-                <Text style={styles.listItemDescription}>체험 {destination.experiences.length}건</Text>
-                <View style={styles.rowButtonContainer}>
-                  <ActionButton label="불러오기" variant="secondary" onPress={() => onLoadDestination(destination)} />
-                  <ActionButton label="삭제" variant="danger" onPress={() => onDeleteDestination(destination.id)} />
-                </View>
-              </View>
-            ))}
-            {filteredDestinations.length === 0 && (
-              <Text style={styles.helperText}>검색 결과가 없습니다.</Text>
-            )}
-          </ScrollView>
-        </View>
-      </View>
+      </AdminManagementEditor>
     </View>
   )
 }

@@ -4,7 +4,7 @@
 
 ## 목적
 - Vite + React + React Native Web 기반 Web에서 공식 웹(`/`)과 어드민 웹(`/admin`, `#/admin`)을 함께 운영한다.
-- 어드민 웹은 장소/국가/사용자/공휴일 DB를 CRUD로 관리한다.
+- 어드민 웹에서 자체 분석 지표를 조회하고 장소·국가·사용자·공휴일 데이터를 관리한다.
 - 어드민은 서버 API와 Firebase Storage를 함께 사용한다.
 - 공식 사이트와 어드민은 한 React 진입점에서 경로에 따라 분기한다. 여행 초대 안내는 별도의 정적 진입점이다.
 
@@ -42,7 +42,7 @@ web/
 
 ## 라우팅
 - `web/src/App.tsx`에서 공식 웹과 어드민 웹을 분기한다.
-- `window.location.pathname.startsWith("/admin")` 또는 `window.location.hash.startsWith("#/admin")`이면 `AdminApp`을 표시한다.
+- `/admin`과 `/#/admin`은 로그인 후 현황을 연다. 분석 상세는 `/admin/analytics/{메뉴}`, 데이터 관리는 `/admin/manage/{메뉴}`에서 연다. 주소에서 기간과 적용한 필터를 복원한다.
 - React 진입점의 나머지 경로는 `OfficialHomePage`를 표시한다. `/trip-invite/`는 [앱 초대 안내](../web/README.md#여행-초대-링크-배포) 빌드 결과를 제공한다.
 - Render rewrite 설정 전 직접 접근 fallback으로 `/#/admin`을 사용할 수 있다.
 
@@ -54,11 +54,9 @@ web/
 - 서버 어드민 컨트롤러는 `@Hidden`으로 Swagger에 노출하지 않는다.
 
 ## 어드민 UI 레이아웃
-- PC 최적화 대시보드형 UI를 사용한다.
-- 넓은 레이아웃 기준은 `windowWidth >= 1360`이다.
-- 주요 탭은 `destinations`, `countries`, `members`, `holidays`이다.
-- 각 목록은 검색어 state로 필터링한다.
-- 장소 폼은 국가 선택, Storage slug, 추천 기간 2개, 비행 시간/링크, 기간별 날씨, 이미지, 체험을 함께 관리한다.
+- 현황과 분석 메뉴는 서버 집계를 조회한다. 장소·국가·사용자·공휴일 목록은 해당 관리 메뉴를 열 때 불러온다.
+- 화면이 1360px 이상이면 관리 목록과 편집 양식을 나란히 표시한다. 좁은 화면에서는 목록에서 항목을 선택해 편집 양식을 연다.
+- 장소 관리에서는 국가, Storage 슬러그, 추천 기간 두 구간, 비행시간과 항공권 링크, 기간별 날씨, 이미지, 체험을 편집한다. 화면별 경로와 필터는 [화면 레이아웃](./WEB_ADMIN_LAYOUT.md)을 따른다.
 
 ## Firebase 이미지 정책
 - 장소 이미지는 crop/압축 후 Firebase Storage에 업로드한다.
@@ -85,6 +83,10 @@ web/
 
 ### 인증
 - `POST /api/admin/v1/auth/login`
+
+### 분석
+- 현황·사용자·유입·추천 탐색·여행 계획·이벤트·수집 상태는 `GET /api/admin/v1/analytics/{메뉴}`로 조회한다.
+- 탐색 분석은 `POST /api/admin/v1/analytics/explore`를 사용한다. 리포트·세그먼트·캠페인은 같은 인증 아래에서 관리한다. [집계 API 목록](./WEB_ADMIN_PLAN.md#집계-api-초안)
 
 ### 국가
 - `GET /api/admin/v1/countries`
@@ -172,6 +174,8 @@ web/
 - `ADMIN_PASSWORD`
 - `ADMIN_SESSION_SECRET`
 - `ADMIN_SESSION_VALIDITY_SECONDS`
+- `ANALYTICS_COLLECTION_ENABLED`는 자체 수집을 제어한다. 기본값은 `true`다.
+- `ANALYTICS_TEST_RUN_CODE`는 검증 서버에서 테스트 이벤트를 수신하고 조회할 때만 설정한다.
 
 ### 웹 변수
 - `VITE_API_BASE_URL`
@@ -191,6 +195,15 @@ web/
 - Build Command: `npm ci && npm run build`
 - Publish Directory: `dist`
 - Rewrite Rule: `/* -> /index.html`. 여행 초대 경로와 연결 파일의 응답은 [웹 배포 가이드](../web/README.md)를 따른다.
+
+## 분석 배포와 검증
+
+1. 서버를 먼저 배포하고 PostgreSQL의 `V53__add_admin_analytics.sql` 적용을 확인한다.
+2. 웹을 배포하고 로그인 후 현황, 상세 주소, 관리 메뉴를 연다. 수집 시작일은 각 원천의 첫 기록에 따라 표시된다.
+3. 검증 서버에 별도의 PostgreSQL을 연결하고 `ANALYTICS_TEST_RUN_CODE`를 설정한다. 앱 빌드의 `local.properties`에 같은 `analytics.test.run.code`를 지정한다. 디버그 빌드에서는 `analytics.debug.enabled=true`도 설정한다. 앱에서 기록한 이벤트를 어드민의 **수집 상태 → 테스트 이벤트**에서 조회한다.
+4. Android·iOS 출시 후보로 수집과 보고서를 대조한다. 운영 리포트 이관 결과와 Amplitude 수신 종료 시점은 [전환 순서](./WEB_ADMIN_PLAN.md#전환-순서)에 따라 기록한다.
+
+로컬 PostgreSQL에서 서버 통합 테스트를 실행하려면 `python3 scripts/verify_travel_postgres.py`를 사용한다. 웹은 `npm --prefix web test`와 `npm --prefix web run build`로 확인한다.
 
 ## 주의 사항
 - 어드민 비밀값은 서버 환경변수에만 둔다.

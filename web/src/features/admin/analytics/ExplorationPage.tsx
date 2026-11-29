@@ -14,6 +14,21 @@ const defaultSettings = (query: URLSearchParams): Exploration => ({
   filters: { ...displayedDates(query), ...Object.fromEntries([...query].filter(([key]) => key in environmentLabels)) },
   unit: "events", interval: "day", observation: "24h", retention: "D7", segments: [],
 })
+const readExploration = (query: URLSearchParams): Exploration | undefined => {
+  const value = query.get("analysis")
+  if (!value || value.length > 8_000) return undefined
+  try {
+    const item = JSON.parse(value) as Exploration
+    if (!(item.type in typeLabels) || !Array.isArray(item.steps) || item.steps.length < 1 || item.steps.length > 5 ||
+      !Array.isArray(item.segments) || item.segments.length > 2 || !item.filters ||
+      !item.steps.every(step => typeof step.event === "string" && step.conditions && typeof step.conditions === "object") ||
+      !item.segments.every(segment => typeof segment.step?.event === "string" && segment.step.conditions &&
+        typeof segment.minimumCount === "number")) return undefined
+    return item
+  } catch {
+    return undefined
+  }
+}
 const memberGroups: Segment[] = [
   { step: defaultStep("travel_created"), minimumCount: 1, daysFromStart: 7 },
   { step: defaultStep("travel_created"), minimumCount: 0, maximumCount: 0, daysFromStart: 7 },
@@ -50,7 +65,7 @@ export function ReportPage({query, href, refresh, reportId}: Props) {
     {definitions.length === 0 ? <p>저장한 리포트가 없습니다.</p> : <div className="admin-table-wrap">
       <table className="admin-table"><thead><tr><th>제목</th><th>분석 유형</th><th>기간</th><th>현황 고정</th><th>수정 시각</th></tr></thead>
         <tbody>{definitions.map(report => <tr key={report.id}>
-          <th scope="row"><a href={href("/admin/analytics/reports/" + report.id)} onClick={interceptAdminLink}>{report.title}</a></th>
+          <th scope="row"><a href={href("/admin/analytics/reports/" + report.id, false)} onClick={interceptAdminLink}>{report.title}</a></th>
           <td>{typeLabels[report.definition.type]}</td>
           <td>{report.recentDays ? `최근 ${report.recentDays}일` : `${report.definition.filters.from} ~ ${report.definition.filters.to}`}</td>
           <td>{report.pinned ? "고정됨" : "—"}</td><td>{instantText(report.updatedAt)}</td>
@@ -61,7 +76,7 @@ export function ReportPage({query, href, refresh, reportId}: Props) {
 }
 
 export function ExplorationPage({query, href, refresh, report}: Props & { report?: SavedDefinition<Exploration> }) {
-  const [draft, setDraft] = useState<Exploration>(() => report?.definition ?? defaultSettings(query))
+  const [draft, setDraft] = useState<Exploration>(() => report?.definition ?? readExploration(query) ?? defaultSettings(query))
   const [definitions, setDefinitions] = useState<EventDefinition[]>([])
   const [savedSegments, setSavedSegments] = useState<SavedDefinition<Segment>[]>([])
   const [snapshot, setSnapshot] = useState<{ data: Dashboard, applied: Exploration }>()
@@ -78,6 +93,7 @@ export function ExplorationPage({query, href, refresh, report}: Props & { report
   const reportDialog = useRef<HTMLDialogElement>(null)
   const segmentDialog = useRef<HTMLDialogElement>(null)
   const queryController = useRef<AbortController>()
+  const lastAnalysis = useRef(query.get("analysis"))
   const lastRefresh = useRef(refresh)
   const displayQuery = new URLSearchParams(query)
   if (report && !displayQuery.has("from")) {
@@ -104,6 +120,13 @@ export function ExplorationPage({query, href, refresh, report}: Props & { report
         if (controller.signal.aborted) return
         setSnapshot({data, applied})
         setResultState({ loading: false, error: "" })
+        if (!report) {
+          const configuration = JSON.stringify(applied)
+          if (configuration !== query.get("analysis")) {
+            lastAnalysis.current = configuration
+            navigateAdmin(href("?" + new URLSearchParams({ analysis: configuration })))
+          }
+        }
       }).catch((error: unknown) => {
         if (controller.signal.aborted) return
         setResultState({ loading: false, error: error instanceof Error ? error.message : "분석 결과를 불러오지 못했습니다." })
@@ -120,10 +143,25 @@ export function ExplorationPage({query, href, refresh, report}: Props & { report
     return () => controller.abort()
   }, [catalogVersion])
   useEffect(() => {
-    if (report || query.has("event")) run()
+    if (report || query.has("event") || query.has("analysis")) run()
     return () => queryController.current?.abort()
     // The result is refreshed explicitly when the draft changes.
   }, [])
+  useEffect(() => {
+    const serialized = query.get("analysis")
+    if (report || serialized === lastAnalysis.current) return
+    lastAnalysis.current = serialized
+    const restored = readExploration(query)
+    if (restored) {
+      setDraft(restored)
+      run(restored)
+    } else {
+      queryController.current?.abort()
+      setDraft(defaultSettings(query))
+      setSnapshot(undefined)
+      setResultState({ loading: false, error: "" })
+    }
+  }, [query.get("analysis"), report])
   useEffect(() => {
     if (lastRefresh.current !== refresh) {
       lastRefresh.current = refresh
@@ -277,7 +315,8 @@ export function ExplorationPage({query, href, refresh, report}: Props & { report
           {snapshot && <p className="admin-small">한국 시간 · {snapshot.data.window.from} ~ {snapshot.data.window.to} · 집계 반영 기준 {instantText(snapshot.data.window.generatedAt)}</p>}
         </section>
         {snapshot?.data.sections.map(section => <SectionPanel key={section.key} section={section} href={href}
-          previous={snapshot.data.comparison?.sections.find(item => item.key === section.key)} rangeStart={snapshot.data.window.from} />)}
+          previous={snapshot.data.comparison?.sections.find(item => item.key === section.key)} rangeStart={snapshot.data.window.from}
+          column={section.key.startsWith("explore-funnel") ? 1 : undefined} />)}
       </div>
     </div>
     <dialog className="admin-form-dialog" ref={reportDialog} aria-labelledby="report-dialog-title">

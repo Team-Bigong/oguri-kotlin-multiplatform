@@ -13,7 +13,7 @@ export type Section = {
 }
 export type Dashboard = {
   window: AnalyticsWindow, metrics: Metric[], sections: Section[], comparison?: Dashboard | null,
-  eventDefinitions?: EventDefinition[] | null, holidays?: Record<string, string>,
+  eventDefinitions?: EventDefinition[] | null, holidays?: Record<string, string>, testEnabled?: boolean,
 }
 export type Step = { event: string, conditions: Record<string, string> }
 export type Segment = { step: Step, minimumCount: number, maximumCount?: number, daysFromStart?: number }
@@ -28,7 +28,7 @@ export type Campaign = { code: string, name: string, source: string, medium: str
 
 export const endpoint = "/api/admin/v1/analytics"
 export const statusLabel: Record<string, string> = {
-  uncollected: "수집 시작 전", pending: "관측 중", empty: "대상 없음", unavailable: "데이터 미제공", insufficient: "관측 부족",
+  uncollected: "수집 시작 전", partial: "일부 기간 미수집", pending: "관측 중", empty: "대상 없음", unavailable: "데이터 미제공", insufficient: "관측 부족", failed: "조회 실패",
 }
 export const environmentLabels: Record<string, string> = {
   platform: "플랫폼", appVersion: "앱 버전", osVersion: "OS 버전", deviceManufacturer: "제조사", deviceModel: "기기 모델", campaign: "캠페인",

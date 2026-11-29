@@ -29,7 +29,7 @@ export function SectionPanel({ section, previous, href, holidays = {}, column, t
   column?: number, toolbar?: React.ReactNode, rangeStart?: string,
 }) {
   const titleId = useId()
-  const [tableVisible, setTableVisible] = useState(!section.chart)
+  const [tableVisible, setTableVisible] = useState(!section.chart || section.key.startsWith("explore-funnel"))
   const [sort, setSort] = useState<{ index: number, desc: boolean }>()
   const rows = sort ? [...section.rows].sort((a, b) => compareCells(a, b, sort.index, sort.desc)) : section.rows
   const partial = rangeStart && section.coverage?.startDate && rangeStart < section.coverage.startDate
@@ -45,7 +45,7 @@ export function SectionPanel({ section, previous, href, holidays = {}, column, t
       {missing ? "수집 시작 전" : `${partial ? "일부 기간 수집 시작 전 · " : ""}수집 시작일 ${section.coverage.startDate}`}
       {section.coverage.lastReceivedAt && " · 마지막 수신 " + instantText(section.coverage.lastReceivedAt)}
     </p>}
-    {section.chart && rows.some(row => row.cells.some((cell, index) => index > 0 && typeof cell === "number")) &&
+    {section.chart && rows.some(row => row.cells.some((cell, index) => index > 0 && (column == null || index === column) && typeof cell === "number")) &&
       <Chart section={section} previous={previous} holidays={holidays} selectedColumn={column} />}
     {tableVisible && rows.length > 0 && <Table section={section} rows={rows} sort={sort} href={href} holidays={holidays}
       onSort={index => setSort(current => ({ index, desc: current?.index === index ? !current.desc : Boolean(section.columns[index].unit) }))} />}

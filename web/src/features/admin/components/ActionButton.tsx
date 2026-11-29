@@ -18,7 +18,7 @@ export const ActionButton = ({ label, onPress, variant = "primary" }: ActionButt
       : styles.actionButtonPrimary
 
   return (
-    <Pressable onPress={onPress} style={style}>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={style}>
       <Text style={styles.actionButtonText}>{label}</Text>
     </Pressable>
   )

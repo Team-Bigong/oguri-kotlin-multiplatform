@@ -98,8 +98,10 @@
 }
 @media (min-width: 1024px) and (max-width: 1359px) {
   .admin-shell { grid-template-columns: auto minmax(0, 1fr); }
-  .admin-sidebar { width: 194px; }
-  .admin-sidebar:has(.is-expanded) { width: 232px; }
+  .admin-sidebar { width: 116px; }
+  .admin-sidebar:has(.is-expanded) { width: 194px; }
+  .admin-sidebar nav:not(.is-expanded) { display: none; }
+  .admin-brand { flex-wrap: wrap; gap: 8px; }
   .admin-menu-toggle { display: inline-block; font-size: .8125rem; }
 }
 @media (max-width: 1023px) {
@@ -114,4 +116,16 @@
 @media (max-width: 1023px) {
   .admin-explore-toggle { display: inline-block; }
   #admin-explore-settings:not(.is-expanded) { display: none; }
+}
+.admin-editor { flex: 1; min-width: 0; }
+.admin-editor-toggle { display: none; }
+@media (max-width: 1359px) {
+  .admin-editor-toggle { display: inline-block; margin-bottom: 10px; }
+  .admin-editor-content:not(.is-expanded) { display: none; }
+}
+.admin-shell.admin-auth { display: grid; grid-template-columns: minmax(0, 420px); place-content: center; padding: 20px; }
+.admin-auth h1 { font-size: 1.5rem; margin: 0 0 .4rem; }
+.admin-auth label input { width: 100%; }
+@media (max-width: 1359px) {
+  .admin-editor { width: 100%; }
 }

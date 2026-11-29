@@ -1,11 +1,7 @@
-import React from "react"
-import { Text, View } from "react-native"
-import { styles } from "../styles/adminStyles"
-import { ActionButton } from "./ActionButton"
-import { LabelInput } from "./LabelInput"
+import type { JSX } from "react"
+import "../styles/adminShell.css"
 
 type AdminLoginViewProps = {
-  windowHeight: number
   loginUsername: string
   loginPassword: string
   loginLoading: boolean
@@ -15,33 +11,21 @@ type AdminLoginViewProps = {
   onSubmit: () => void
 }
 
-export const AdminLoginView = ({
-  windowHeight,
-  loginUsername,
-  loginPassword,
-  loginLoading,
-  errorMessage,
-  onChangeUsername,
-  onChangePassword,
-  onSubmit
-}: AdminLoginViewProps): React.JSX.Element => {
-  return (
-    <View style={[styles.loginPage, { minHeight: windowHeight }]}>
-      <View style={styles.loginCard}>
-        <Text style={styles.loginTitle}>Oguri Admin Login</Text>
-        <Text style={styles.loginDescription}>관리자 계정으로 로그인 후 DB 관리 기능을 사용할 수 있습니다.</Text>
-        <LabelInput label="아이디" value={loginUsername} onChangeText={onChangeUsername} />
-        <LabelInput label="비밀번호" value={loginPassword} onChangeText={onChangePassword} secureTextEntry />
-        {errorMessage.length > 0 && <Text style={styles.errorText}>{errorMessage}</Text>}
-        <ActionButton
-          label={loginLoading ? "로그인 중..." : "로그인"}
-          onPress={() => {
-            if (!loginLoading) {
-              onSubmit()
-            }
-          }}
-        />
-      </View>
-    </View>
-  )
+export function AdminLoginView({
+  loginUsername, loginPassword, loginLoading, errorMessage, onChangeUsername, onChangePassword, onSubmit,
+}: AdminLoginViewProps): JSX.Element {
+  return <main className="admin-shell admin-auth">
+    <form className="admin-panel admin-stack" aria-labelledby="admin-login-heading" onSubmit={event => {
+      event.preventDefault()
+      if (!loginLoading) onSubmit()
+    }}>
+      <h1 id="admin-login-heading">오구리 어드민</h1>
+      <label>아이디<input name="username" autoComplete="username" value={loginUsername}
+        onChange={event => onChangeUsername(event.target.value)} required /></label>
+      <label>비밀번호<input name="password" type="password" autoComplete="current-password" value={loginPassword}
+        onChange={event => onChangePassword(event.target.value)} required /></label>
+      {errorMessage && <p role="alert" className="admin-warning">{errorMessage}</p>}
+      <button className="admin-primary" type="submit" disabled={loginLoading}>{loginLoading ? "로그인 중" : "로그인"}</button>
+    </form>
+  </main>
 }

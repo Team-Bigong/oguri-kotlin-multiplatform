@@ -134,7 +134,7 @@ export const AdminDashboardView = ({
   }
   return (
     <View style={styles.mainPanel}>
-          <p className="admin-small" role="status">전체 {counts[activeTab].toLocaleString("ko-KR")}건</p>
+          {!loading && !errorMessage && <p className="admin-small" role="status">전체 {counts[activeTab].toLocaleString("ko-KR")}건</p>}
           {noticeMessage.length > 0 && <Text style={styles.noticeText}>{noticeMessage}</Text>}
           {errorMessage.length > 0 && <Text style={styles.errorText}>{errorMessage}</Text>}
           {isUploadingImages && (
@@ -150,7 +150,7 @@ export const AdminDashboardView = ({
           )}
 
           {loading ? (
-            <View style={styles.loadingContainer}>
+            <View style={styles.loadingContainer} accessibilityRole="progressbar" accessibilityLabel="불러오는 중">
               <ActivityIndicator color="#2a6bd8" />
             </View>
           ) : (

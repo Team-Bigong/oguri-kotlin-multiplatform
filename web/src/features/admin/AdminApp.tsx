@@ -116,7 +116,6 @@ export const AdminApp = (): React.JSX.Element => {
   if (!isAuthenticated) {
     return (
       <AdminLoginView
-        windowHeight={windowHeight}
         loginUsername={loginUsername}
         loginPassword={loginPassword}
         loginLoading={loginLoading}

@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { navigateAdmin } from "../adminRoute"
+import { interceptAdminLink, navigateAdmin } from "../adminRoute"
 import { dateBefore, displayedDates, environmentLabels, propertyLabels } from "./analyticsModel"
 import type { EventDefinition } from "./analyticsModel"
 import type { AdminPage } from "../adminRoute"
@@ -14,7 +14,7 @@ export function CommonFilters({ page, query, href }: Props) {
   const range = custom ? "custom" : query.get("range") ?? (query.has("from") ? "custom" : "30")
   const supportsPlatform = page !== "travel" && page !== "collection"
   return <div className="admin-filters" role="group" aria-label="조회 필터">
-    <label>기간<select value={range} onChange={event => {
+    <label>기간<select aria-label="기간" value={range} onChange={event => {
       setCustom(event.target.value === "custom")
       if (event.target.value !== "custom") setQuery(href, { range: event.target.value, from: dateBefore(Number(event.target.value)), to: dateBefore(1) })
     }}>
@@ -29,7 +29,7 @@ export function CommonFilters({ page, query, href }: Props) {
       <label>종료일<input name="to" type="date" defaultValue={dates.to} max={dateBefore(0)} required /></label>
       <button type="submit">적용</button>
     </form>}
-    {supportsPlatform && <label>플랫폼<select value={query.get("platform") ?? ""} onChange={event => setQuery(href, { platform: event.target.value })}>
+    {supportsPlatform && <label>플랫폼<select aria-label="플랫폼" value={query.get("platform") ?? ""} onChange={event => setQuery(href, { platform: event.target.value })}>
       <option value="">전체</option><option value="Android">Android</option><option value="iOS">iOS</option>
     </select></label>}
     {page !== "collection" && <label>
@@ -47,7 +47,7 @@ export function DetailFilters({ page, query, href, definitions = [] }: Props) {
   const textField = (name: string, label: string) =>
     <label key={name}>{label}<input name={name} defaultValue={query.get(name) ?? ""} maxLength={64} /></label>
   const select = (name: string, label: string, options: Array<[string, string]>) =>
-    <label>{label}<select value={query.get(name) ?? ""} onChange={event => setQuery(href, { [name]: event.target.value })}>
+    <label>{label}<select value={query.get(name) ?? ""} onChange={event => setQuery(href, { [name]: event.target.value, ...(name === "property" ? { value: "" } : {}) })}>
       {options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
     </select></label>
   if (page === "travel" || page === "recommendations") {
@@ -69,7 +69,7 @@ export function DetailFilters({ page, query, href, definitions = [] }: Props) {
       <datalist id="analytics-event-catalog">{definitions.map(item => <option key={item.name} value={item.label} label={item.name} />)}</datalist></label>
       {select("property", "이벤트 속성", [["", "전체"], ...(eventDefinition?.properties ?? []).map((key): [string, string] => [key, propertyLabels[key] ?? key])])}
       <a href={href("/admin/analytics/explore?" + new URLSearchParams({ event: selectedEvent, ...(property ? { property, value: query.get("value") ?? "" } : {}),
-        ...Object.fromEntries([...query].filter(([key]) => key in environmentLabels)) }))}>탐색에서 열기</a>
+        ...Object.fromEntries([...query].filter(([key]) => key in environmentLabels)) }))} onClick={interceptAdminLink}>탐색에서 열기</a>
     </div>}
     <form className="admin-filters" key={query.toString()} onSubmit={event => {
       event.preventDefault()
