@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react"
-import { adminApiClient, clearAdminAccessToken, getAdminAccessToken, setAdminAccessToken } from "../../../lib/apiClient"
+import { ADMIN_SESSION_EXPIRED, adminApiClient, clearAdminAccessToken, getAdminAccessToken, setAdminAccessToken } from "../../../lib/apiClient"
 import { deleteImageFromFirebaseStorageByUrl } from "../../../lib/firebase"
 import {
   AdminLoginResponse,
@@ -40,7 +40,6 @@ type UseAdminDataManagementResult = {
   loginUsername: string
   loginPassword: string
   loginLoading: boolean
-  activeTab: AdminTab
   loading: boolean
   noticeMessage: string
   errorMessage: string
@@ -64,7 +63,6 @@ type UseAdminDataManagementResult = {
   filteredCountries: Country[]
   setLoginUsername: React.Dispatch<React.SetStateAction<string>>
   setLoginPassword: React.Dispatch<React.SetStateAction<string>>
-  setActiveTab: React.Dispatch<React.SetStateAction<AdminTab>>
   setDestinationListSearchKeyword: React.Dispatch<React.SetStateAction<string>>
   setMemberListSearchKeyword: React.Dispatch<React.SetStateAction<string>>
   setHolidayListSearchKeyword: React.Dispatch<React.SetStateAction<string>>
@@ -86,18 +84,17 @@ type UseAdminDataManagementResult = {
   deleteHoliday: (holidayId: number) => Promise<void>
   submitCountry: () => Promise<void>
   deleteCountry: (countryId: number) => Promise<void>
-  resetDestinationFormWithCleanup: () => void
-  loadDestinationToForm: (destination: Destination) => void
+  resetDestinationFormWithCleanup: () => Promise<void>
+  loadDestinationToForm: (destination: Destination) => Promise<void>
   loadCountryToForm: (country: Country) => void
 }
 
-export const useAdminDataManagement = (): UseAdminDataManagementResult => {
+export const useAdminDataManagement = (activeTab: AdminTab | null): UseAdminDataManagementResult => {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(getAdminAccessToken().length > 0)
   const [loginUsername, setLoginUsername] = useState<string>("")
   const [loginPassword, setLoginPassword] = useState<string>("")
   const [loginLoading, setLoginLoading] = useState<boolean>(false)
 
-  const [activeTab, setActiveTab] = useState<AdminTab>("destinations")
   const [loading, setLoading] = useState<boolean>(false)
   const [noticeMessage, setNoticeMessage] = useState<string>("")
   const [errorMessage, setErrorMessage] = useState<string>("")
@@ -198,49 +195,66 @@ export const useAdminDataManagement = (): UseAdminDataManagementResult => {
     })
   }, [countries, countryListSearchKeyword])
 
-  const loadAll = useCallback(async () => {
-    if (!isAuthenticated) {
-      return
-    }
-
+  const loadAll = useCallback(async (signal?: AbortSignal) => {
+    if (!isAuthenticated || !activeTab) return
+    const token = getAdminAccessToken()
+    const active = () => !signal?.aborted && getAdminAccessToken() === token
     setLoading(true)
     setErrorMessage("")
-
     try {
-      const [countryList, destinationList, memberList, holidayList] = await Promise.all([
-        adminApiClient.get<Country[]>("/api/admin/v1/countries"),
-        adminApiClient.get<DestinationApiResponse[]>("/api/admin/v1/destinations"),
-        adminApiClient.get<Member[]>("/api/admin/v1/members"),
-        adminApiClient.get<PublicHolidayApiResponse[]>("/api/admin/v1/public-holidays")
-      ])
-
-      setCountries(countryList)
-      setDestinations(destinationList.map(normalizeDestination))
-      setMembers(memberList)
-      setPublicHolidays(holidayList.map(normalizePublicHoliday))
-    } catch (error) {
-      const resolvedMessage = error instanceof Error ? error.message : "데이터를 불러오지 못했습니다."
-      if (resolvedMessage.includes("401")) {
-        clearAdminAccessToken()
-        setIsAuthenticated(false)
-        setErrorMessage("관리자 세션이 만료되었습니다. 다시 로그인해주세요.")
-        return
+      switch (activeTab) {
+        case "destinations": {
+          const [countryList, destinationList] = await Promise.all([
+            adminApiClient.get<Country[]>("/api/admin/v1/countries", signal),
+            adminApiClient.get<DestinationApiResponse[]>("/api/admin/v1/destinations", signal)
+          ])
+          if (active()) {
+            setCountries(countryList)
+            setDestinations(destinationList.map(normalizeDestination))
+          }
+          break
+        }
+        case "countries": {
+          const countries = await adminApiClient.get<Country[]>("/api/admin/v1/countries", signal)
+          if (active()) setCountries(countries)
+          break
+        }
+        case "members": {
+          const members = await adminApiClient.get<Member[]>("/api/admin/v1/members", signal)
+          if (active()) setMembers(members)
+          break
+        }
+        case "holidays": {
+          const holidays = await adminApiClient.get<PublicHolidayApiResponse[]>("/api/admin/v1/public-holidays", signal)
+          if (active()) setPublicHolidays(holidays.map(normalizePublicHoliday))
+          break
+        }
       }
-      setErrorMessage(resolvedMessage)
+    } catch (error) {
+      if (active()) setErrorMessage(error instanceof Error ? error.message : "목록을 불러오지 못했습니다.")
     } finally {
-      setLoading(false)
+      if (active()) setLoading(false)
     }
-  }, [isAuthenticated])
+  }, [isAuthenticated, activeTab])
 
   useEffect(() => {
-    if (isAuthenticated) {
-      void loadAll()
+    const controller = new AbortController()
+    void loadAll(controller.signal)
+    return () => controller.abort()
+  }, [loadAll])
+
+  useEffect(() => {
+    const expire = () => {
+      setIsAuthenticated(false)
+      setErrorMessage("로그인 시간이 지났어요. 다시 로그인해 주세요.")
     }
-  }, [isAuthenticated, loadAll])
+    window.addEventListener(ADMIN_SESSION_EXPIRED, expire)
+    return () => window.removeEventListener(ADMIN_SESSION_EXPIRED, expire)
+  }, [])
 
   const submitAdminLogin = useCallback(async () => {
     if (loginUsername.trim().length === 0 || loginPassword.trim().length === 0) {
-      setErrorMessage("아이디와 비밀번호를 모두 입력해주세요.")
+      setErrorMessage("아이디와 비밀번호를 모두 입력해 주세요.")
       return
     }
 
@@ -258,9 +272,9 @@ export const useAdminDataManagement = (): UseAdminDataManagementResult => {
       setAdminAccessToken(response.accessToken)
       setIsAuthenticated(true)
       setLoginPassword("")
-      setNoticeMessage("관리자 로그인에 성공했습니다.")
+      setNoticeMessage("")
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "로그인에 실패했습니다.")
+      setErrorMessage(error instanceof Error ? error.message : "로그인하지 못했어요. 아이디와 비밀번호를 확인해 주세요.")
     } finally {
       setLoginLoading(false)
     }
@@ -425,10 +439,15 @@ export const useAdminDataManagement = (): UseAdminDataManagementResult => {
 
     try {
       const targetDestination = destinations.find((destination) => destination.id === destinationId)
+      const pendingUploadUrls = destinationFormState.selectedId === destinationId
+        ? [...destinationFormState.newlyUploadedImageUrls, ...destinationFormState.newlyUploadedExperienceThumbnailUrls]
+        : []
       await adminApiClient.delete<void>(`/api/admin/v1/destinations/${destinationId}`)
+      setDestinationFormState(current => current.selectedId === destinationId ? createInitialDestinationFormState() : current)
       const failedDeleteCount = await deleteImagesInFirebaseStorage([
         ...(targetDestination?.images.map((image) => image.imageUrl) ?? []),
-        ...(targetDestination?.experiences.map((experience) => experience.thumbnailUrl) ?? [])
+        ...(targetDestination?.experiences.map((experience) => experience.thumbnailUrl) ?? []),
+        ...pendingUploadUrls
       ])
       if (failedDeleteCount > 0) {
         setNoticeMessage(`장소가 삭제되었습니다. 사진 ${failedDeleteCount}건은 Firebase 정리에 실패했습니다.`)
@@ -439,7 +458,8 @@ export const useAdminDataManagement = (): UseAdminDataManagementResult => {
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : "장소 삭제에 실패했습니다.")
     }
-  }, [deleteImagesInFirebaseStorage, destinations, loadAll])
+  }, [deleteImagesInFirebaseStorage, destinationFormState.selectedId, destinationFormState.newlyUploadedImageUrls,
+    destinationFormState.newlyUploadedExperienceThumbnailUrls, destinations, loadAll])
 
   const submitMember = useCallback(async () => {
     setErrorMessage("")
@@ -480,6 +500,7 @@ export const useAdminDataManagement = (): UseAdminDataManagementResult => {
 
     try {
       await adminApiClient.delete<void>(`/api/admin/v1/members/${memberId}`)
+      setMemberFormState(current => current.selectedId === memberId ? createInitialMemberFormState() : current)
       setNoticeMessage("사용자가 삭제되었습니다.")
       await loadAll()
     } catch (error) {
@@ -500,16 +521,16 @@ export const useAdminDataManagement = (): UseAdminDataManagementResult => {
 
       if (holidayFormState.selectedId == null) {
         await adminApiClient.post<PublicHoliday>("/api/admin/v1/public-holidays", payload)
-        setNoticeMessage("공휴일이 생성되었습니다.")
+        setNoticeMessage("공휴일을 등록했어요.")
       } else {
         await adminApiClient.put<PublicHoliday>(`/api/admin/v1/public-holidays/${holidayFormState.selectedId}`, payload)
-        setNoticeMessage("공휴일이 수정되었습니다.")
+        setNoticeMessage("공휴일을 저장했어요.")
       }
 
       setHolidayFormState(createInitialHolidayFormState())
       await loadAll()
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "공휴일 저장에 실패했습니다.")
+      setErrorMessage(error instanceof Error ? error.message : "공휴일을 저장하지 못했어요. 다시 시도해 주세요.")
     }
   }, [holidayFormState, loadAll])
 
@@ -519,10 +540,11 @@ export const useAdminDataManagement = (): UseAdminDataManagementResult => {
 
     try {
       await adminApiClient.delete<void>(`/api/admin/v1/public-holidays/${holidayId}`)
-      setNoticeMessage("공휴일이 삭제되었습니다.")
+      setHolidayFormState(current => current.selectedId === holidayId ? createInitialHolidayFormState() : current)
+      setNoticeMessage("공휴일을 삭제했어요.")
       await loadAll()
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "공휴일 삭제에 실패했습니다.")
+      setErrorMessage(error instanceof Error ? error.message : "공휴일을 삭제하지 못했어요. 다시 시도해 주세요.")
     }
   }, [loadAll])
 
@@ -565,6 +587,7 @@ export const useAdminDataManagement = (): UseAdminDataManagementResult => {
 
     try {
       await adminApiClient.delete<void>(`/api/admin/v1/countries/${countryId}`)
+      setCountryFormState(current => current.selectedId === countryId ? createInitialCountryFormState() : current)
       setNoticeMessage("국가가 삭제되었습니다.")
       await loadAll()
     } catch (error) {
@@ -572,59 +595,55 @@ export const useAdminDataManagement = (): UseAdminDataManagementResult => {
     }
   }, [loadAll])
 
-  const resetDestinationFormWithCleanup = useCallback((): void => {
-    void (async () => {
-      await cleanupPendingUploadedImages(
-        destinationFormState.newlyUploadedImageUrls,
-        destinationFormState.newlyUploadedExperienceThumbnailUrls
-      )
-      setDestinationFormState(createInitialDestinationFormState())
-    })()
+  const resetDestinationFormWithCleanup = useCallback(async (): Promise<void> => {
+    await cleanupPendingUploadedImages(
+      destinationFormState.newlyUploadedImageUrls,
+      destinationFormState.newlyUploadedExperienceThumbnailUrls
+    )
+    setDestinationFormState(createInitialDestinationFormState())
   }, [cleanupPendingUploadedImages, destinationFormState.newlyUploadedExperienceThumbnailUrls, destinationFormState.newlyUploadedImageUrls])
 
-  const loadDestinationToForm = useCallback((destination: Destination): void => {
-    void (async () => {
-      await cleanupPendingUploadedImages(
-        destinationFormState.newlyUploadedImageUrls,
-        destinationFormState.newlyUploadedExperienceThumbnailUrls
-      )
-      setDestinationFormState({
-        selectedId: destination.id,
-        countryId: destination.countryId == null ? "" : String(destination.countryId),
-        countryName: destination.countryName,
-        storageCountrySlug: parseStorageSlugsFromImageUrl(destination.images[0]?.imageUrl ?? "").countrySlug,
-        storageCitySlug: parseStorageSlugsFromImageUrl(destination.images[0]?.imageUrl ?? "").citySlug,
-        name: destination.name,
-        summary: destination.summary ?? "",
-        description: destination.description ?? "",
-        recommendStartMonth1: destination.recommendStartMonth1 == null ? "" : String(destination.recommendStartMonth1),
-        recommendEndMonth1: destination.recommendEndMonth1 == null ? "" : String(destination.recommendEndMonth1),
-        recommendStartMonth2: destination.recommendStartMonth2 == null ? "" : String(destination.recommendStartMonth2),
-        recommendEndMonth2: destination.recommendEndMonth2 == null ? "" : String(destination.recommendEndMonth2),
-        flightTime: destination.flightTimeMinutes == null ? "" : String(destination.flightTimeMinutes),
-        flightUrl: destination.flightUrl ?? "",
-        weatherTemp1: destination.weatherTemp1 == null ? "" : String(destination.weatherTemp1),
-        weatherPrecipitationMm1: destination.weatherPrecipitationMm1 == null ? "" : String(destination.weatherPrecipitationMm1),
-        weatherTemp2: destination.weatherTemp2 == null ? "" : String(destination.weatherTemp2),
-        weatherPrecipitationMm2: destination.weatherPrecipitationMm2 == null ? "" : String(destination.weatherPrecipitationMm2),
-        images: destination.images.map((image) => ({
-          imageUrl: image.imageUrl,
-          isThumbnail: image.isThumbnail,
-          sortOrder: image.sortOrder
-        })),
-        experiences: destination.experiences.map((experience) => ({
-          title: experience.title,
-          description: experience.description,
-          thumbnailUrl: experience.thumbnailUrl,
-          link: experience.link,
-          sortOrder: experience.sortOrder
-        })),
-        existingImageUrls: destination.images.map((image) => image.imageUrl),
-        existingExperienceThumbnailUrls: destination.experiences.map((experience) => experience.thumbnailUrl),
-        newlyUploadedImageUrls: [],
-        newlyUploadedExperienceThumbnailUrls: []
-      })
-    })()
+  const loadDestinationToForm = useCallback(async (destination: Destination): Promise<void> => {
+    await cleanupPendingUploadedImages(
+      destinationFormState.newlyUploadedImageUrls,
+      destinationFormState.newlyUploadedExperienceThumbnailUrls
+    )
+    setDestinationFormState({
+      selectedId: destination.id,
+      countryId: destination.countryId == null ? "" : String(destination.countryId),
+      countryName: destination.countryName,
+      storageCountrySlug: parseStorageSlugsFromImageUrl(destination.images[0]?.imageUrl ?? "").countrySlug,
+      storageCitySlug: parseStorageSlugsFromImageUrl(destination.images[0]?.imageUrl ?? "").citySlug,
+      name: destination.name,
+      summary: destination.summary ?? "",
+      description: destination.description ?? "",
+      recommendStartMonth1: destination.recommendStartMonth1 == null ? "" : String(destination.recommendStartMonth1),
+      recommendEndMonth1: destination.recommendEndMonth1 == null ? "" : String(destination.recommendEndMonth1),
+      recommendStartMonth2: destination.recommendStartMonth2 == null ? "" : String(destination.recommendStartMonth2),
+      recommendEndMonth2: destination.recommendEndMonth2 == null ? "" : String(destination.recommendEndMonth2),
+      flightTime: destination.flightTimeMinutes == null ? "" : String(destination.flightTimeMinutes),
+      flightUrl: destination.flightUrl ?? "",
+      weatherTemp1: destination.weatherTemp1 == null ? "" : String(destination.weatherTemp1),
+      weatherPrecipitationMm1: destination.weatherPrecipitationMm1 == null ? "" : String(destination.weatherPrecipitationMm1),
+      weatherTemp2: destination.weatherTemp2 == null ? "" : String(destination.weatherTemp2),
+      weatherPrecipitationMm2: destination.weatherPrecipitationMm2 == null ? "" : String(destination.weatherPrecipitationMm2),
+      images: destination.images.map((image) => ({
+        imageUrl: image.imageUrl,
+        isThumbnail: image.isThumbnail,
+        sortOrder: image.sortOrder
+      })),
+      experiences: destination.experiences.map((experience) => ({
+        title: experience.title,
+        description: experience.description,
+        thumbnailUrl: experience.thumbnailUrl,
+        link: experience.link,
+        sortOrder: experience.sortOrder
+      })),
+      existingImageUrls: destination.images.map((image) => image.imageUrl),
+      existingExperienceThumbnailUrls: destination.experiences.map((experience) => experience.thumbnailUrl),
+      newlyUploadedImageUrls: [],
+      newlyUploadedExperienceThumbnailUrls: []
+    })
   }, [cleanupPendingUploadedImages, destinationFormState.newlyUploadedExperienceThumbnailUrls, destinationFormState.newlyUploadedImageUrls])
 
   const loadCountryToForm = useCallback((country: Country): void => {
@@ -641,7 +660,6 @@ export const useAdminDataManagement = (): UseAdminDataManagementResult => {
     loginUsername,
     loginPassword,
     loginLoading,
-    activeTab,
     loading,
     noticeMessage,
     errorMessage,
@@ -665,7 +683,6 @@ export const useAdminDataManagement = (): UseAdminDataManagementResult => {
     filteredCountries,
     setLoginUsername,
     setLoginPassword,
-    setActiveTab,
     setDestinationListSearchKeyword,
     setMemberListSearchKeyword,
     setHolidayListSearchKeyword,

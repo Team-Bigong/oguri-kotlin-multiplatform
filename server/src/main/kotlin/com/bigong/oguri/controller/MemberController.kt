@@ -1,5 +1,6 @@
 package com.bigong.oguri.controller
 
+import com.bigong.oguri.config.analyticsActionContext
 import com.bigong.oguri.config.resolveMemberId
 import com.bigong.oguri.dto.request.MemberDayOffRequest
 import com.bigong.oguri.dto.response.MemberMeResponse
@@ -46,6 +47,7 @@ class MemberController(
             memberId = httpServletRequest.resolveMemberId(),
             preferred = request.preferredDayOff,
             remaining = request.remainingDayOff,
+            context = httpServletRequest.analyticsActionContext(),
         )
     }
 
@@ -55,7 +57,7 @@ class MemberController(
         @RequestBody request: SaveRecommendationRequest,
         httpServletRequest: HttpServletRequest,
     ) {
-        savedRecommendationService.save(request, httpServletRequest.resolveMemberId())
+        savedRecommendationService.save(request, httpServletRequest.resolveMemberId(), httpServletRequest.analyticsActionContext())
     }
 
     @Operation(summary = "연휴 저장 취소", description = "저장했던 연휴 구간을 목록에서 삭제합니다. startDate/endDate 기준으로 삭제합니다.")
@@ -73,7 +75,7 @@ class MemberController(
         @PathVariable id: Int,
         request: HttpServletRequest,
     ) {
-        destinationService.saveDestination(id, request.resolveMemberId())
+        destinationService.saveDestination(id, request.resolveMemberId(), request.analyticsActionContext())
     }
 
     @Operation(summary = "여행지 저장 취소하기", description = "저장했던 여행지를 내 목록에서 삭제합니다.")

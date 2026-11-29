@@ -1,4 +1,3 @@
-import ComposeApp
 import UIKit
 import GoogleMobileAds
 
@@ -9,6 +8,7 @@ private let iosAppOpenAdUnitId = "ca-app-pub-3940256099942544/5575463023"
 private let iosBannerAdUnitId = "ca-app-pub-9643550840413935/1095385664"
 private let iosAppOpenAdUnitId = "ca-app-pub-9643550840413935/1058191792"
 #endif
+private let appOpenAdMaxAge: TimeInterval = 4 * 60 * 60
 private let iosTestDeviceIdentifier = "8ca04675fef46ae5bc7a3764ddea6526"
 
 @objc(OguriAdMobBridge)
@@ -18,9 +18,7 @@ final class OguriAdMobBridge: NSObject, FullScreenContentDelegate {
     private let notificationCenter = NotificationCenter.default
     private var isMobileAdsInitialized = false
     private var appOpenAd: AppOpenAd?
-    private var isLoadingAppOpenAd = false
-    private var isShowingAppOpenAd = false
-    private var appOpenAdRequest: AppOpenAdRequest?
+    private var appOpenAdLoadedAt: Date?
     private var bannerByContainerId: [ObjectIdentifier: BannerView] = [:]
     private var bannerLoadRetryCountByContainerId: [ObjectIdentifier: Int] = [:]
 
@@ -37,13 +35,7 @@ final class OguriAdMobBridge: NSObject, FullScreenContentDelegate {
         )
         notificationCenter.addObserver(
             self,
-            selector: #selector(handlePreloadAppOpenNotification),
-            name: Notification.Name("OguriAdMobPreloadAppOpen"),
-            object: nil,
-        )
-        notificationCenter.addObserver(
-            self,
-            selector: #selector(handleShowAppOpenNotification(_:)),
+            selector: #selector(handleShowAppOpenNotification),
             name: Notification.Name("OguriAdMobShowAppOpen"),
             object: nil,
         )
@@ -66,13 +58,13 @@ final class OguriAdMobBridge: NSObject, FullScreenContentDelegate {
         initializeMobileAdsIfNeeded()
     }
 
-    @objc private func handlePreloadAppOpenNotification() {
-        preloadAppOpenAd()
-    }
-
-    @objc private func handleShowAppOpenNotification(_ notification: Notification) {
-        guard let request = notification.object as? AppOpenAdRequest else { return }
-        showAppOpenAdIfAvailable(request)
+    @objc private func handleShowAppOpenNotification() {
+        guard UIApplication.shared.applicationState == .active,
+              let appOpenAd,
+              let appOpenAdLoadedAt,
+              Date().timeIntervalSince(appOpenAdLoadedAt) < appOpenAdMaxAge,
+              let rootViewController = UIApplication.shared.topMostViewController() else { return }
+        appOpenAd.present(from: rootViewController)
     }
 
     @objc private func handleAttachBannerNotification(_ notification: Notification) {
@@ -99,41 +91,19 @@ final class OguriAdMobBridge: NSObject, FullScreenContentDelegate {
         MobileAds.shared.requestConfiguration.testDeviceIdentifiers = ["SIMULATOR", iosTestDeviceIdentifier]
         #endif
         MobileAds.shared.start(completionHandler: nil)
-        preloadAppOpenAd()
-    }
-
-    private func preloadAppOpenAd() {
-        if appOpenAd != nil || isLoadingAppOpenAd {
-            return
-        }
-
-        isLoadingAppOpenAd = true
         AppOpenAd.load(
             with: iosAppOpenAdUnitId,
             request: Request(),
             completionHandler: { [weak self] ad, error in
                 guard let self else { return }
                 if let error {
-                    print("OguriAdMobBridge: iOS app open failed to load: \(error.localizedDescription)")
+                    print("OguriAdMobBridge: iOS app open ad failed to load: \(error.localizedDescription)")
                 }
+                self.appOpenAdLoadedAt = ad.map { _ in Date() }
                 self.appOpenAd = ad
                 self.appOpenAd?.fullScreenContentDelegate = self
-                self.isLoadingAppOpenAd = false
             },
         )
-    }
-
-    private func showAppOpenAdIfAvailable(_ request: AppOpenAdRequest) {
-        guard !isShowingAppOpenAd else { return }
-        guard let appOpenAd else {
-            preloadAppOpenAd()
-            return
-        }
-        guard let rootViewController = UIApplication.shared.topMostViewController() else { return }
-
-        isShowingAppOpenAd = true
-        appOpenAdRequest = request
-        appOpenAd.present(from: rootViewController)
     }
 
     private func attachBanner(to containerView: UIView, placementKey: String) {
@@ -217,23 +187,11 @@ final class OguriAdMobBridge: NSObject, FullScreenContentDelegate {
     }
 
     func adDidDismissFullScreenContent(_ ad: FullScreenPresentingAd) {
-        isShowingAppOpenAd = false
-        appOpenAdRequest = nil
         appOpenAd = nil
-        preloadAppOpenAd()
     }
 
     func ad(_ ad: FullScreenPresentingAd, didFailToPresentFullScreenContentWithError error: any Error) {
-        isShowingAppOpenAd = false
-        appOpenAdRequest = nil
         appOpenAd = nil
-        preloadAppOpenAd()
-    }
-
-    func adDidRecordImpression(_ ad: FullScreenPresentingAd) {
-        let request = appOpenAdRequest
-        appOpenAdRequest = nil
-        request?.reportImpression()
     }
 }
 

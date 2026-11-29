@@ -65,6 +65,12 @@ class DefaultTravelPlanRepository internal constructor(
     override suspend fun create(
         requestId: String,
         details: TravelPlanDetails,
+    ): TravelPlanSummary = create(requestId, details, null)
+
+    override suspend fun create(
+        requestId: String,
+        details: TravelPlanDetails,
+        recommendationFlowId: String?,
     ): TravelPlanSummary =
         request {
             remote
@@ -83,6 +89,7 @@ class DefaultTravelPlanRepository internal constructor(
                                 TravelPlanSourceRequest(it.destinationId, it.startDate?.toString(), it.endDate?.toString())
                             },
                     ),
+                    recommendationFlowId,
                 ).toDomain()
         }
 
@@ -107,6 +114,7 @@ class DefaultTravelPlanRepository internal constructor(
                             change.dayNumber,
                             change.details.toRequest(),
                             change.structureRevision,
+                            change.additionalLodgingDays,
                         )
                     is TravelVisitChange.Edit ->
                         TravelPlanCommandRequest.EditVisit(

@@ -157,8 +157,9 @@ class MainNavigator(
         destinationId: Long? = null,
         startDate: String? = null,
         endDate: String? = null,
+        recommendationFlowId: String? = null,
     ) {
-        navHostController.navigate(RouteModel.CreateTravelPlan(destinationId, startDate, endDate)) { launchSingleTop = true }
+        navHostController.navigate(RouteModel.CreateTravelPlan(destinationId, startDate, endDate, recommendationFlowId)) { launchSingleTop = true }
     }
 
     fun navigateToTravelInvite() {

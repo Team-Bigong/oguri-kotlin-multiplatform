@@ -79,6 +79,7 @@ private fun PlaceDetailRecommendPeriodResponse?.toDomain(): PlaceDetailRecommend
 
 private fun ExperienceResponse.toDomain(): Experience =
     Experience(
+        id = id,
         title = title,
         summary = summary,
         thumbnailUrl = thumbnailUrl,

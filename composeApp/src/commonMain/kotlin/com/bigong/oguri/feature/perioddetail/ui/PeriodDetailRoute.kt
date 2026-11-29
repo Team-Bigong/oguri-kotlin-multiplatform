@@ -1,5 +1,8 @@
 package com.bigong.oguri.feature.perioddetail.ui
 
+import androidx.compose.runtime.withFrameNanos
+import com.bigong.oguri.core.analytics.recommendationPeriodKey
+import com.bigong.oguri.core.analytics.trackOguriScreen
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -49,6 +52,18 @@ fun PeriodDetailRoute(
             periodDetailViewModelProvider()
         }
     val periodDetailUiState = periodDetailViewModel.uiState.collectAsStateWithLifecycle().value
+    var recordedDetail by remember(startDate, endDate) { mutableStateOf(false) }
+    LaunchedEffect(startDate, endDate, periodDetailUiState.periodDetail != null) {
+        val detail = periodDetailUiState.periodDetail ?: return@LaunchedEffect
+        if (!recordedDetail) {
+            withFrameNanos { }
+            recordedDetail = true
+            trackOguriScreen("period", mapOf(
+                OguriAnalyticsProperty.RECOMMENDATION_PERIOD_KEY to recommendationPeriodKey(startDate, endDate),
+                OguriAnalyticsProperty.LEAVE_DAYS to detail.dayOffCount.toString(),
+            ))
+        }
+    }
     val pagedPlaces = periodDetailViewModel.pagedPlaces.collectAsLazyPagingItems()
     val shareTitle = stringResource(Res.string.share_title)
     val shareButtonTitle = stringResource(Res.string.share_button_open_in_app)
@@ -138,8 +153,7 @@ fun PeriodDetailRoute(
                 eventProperties =
                     mapOf(
                         OguriAnalyticsProperty.SHARE_TYPE to "period",
-                        OguriAnalyticsProperty.START_DATE to startDate,
-                        OguriAnalyticsProperty.END_DATE to endDate,
+                        OguriAnalyticsProperty.RECOMMENDATION_PERIOD_KEY to recommendationPeriodKey(startDate, endDate),
                         OguriAnalyticsProperty.LEAVE_DAYS to periodDetail.dayOffCount.toString(),
                     ),
             )

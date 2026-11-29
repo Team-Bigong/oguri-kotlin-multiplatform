@@ -50,7 +50,8 @@ class AdminAuthService(
         validateAdminConfiguration()
         try {
             val parser = Jwts.parser().verifyWith(resolveSigningKey()).build()
-            parser.parseSignedClaims(token)
+            val claims = parser.parseSignedClaims(token).payload
+            require(claims.subject == configuredUsername && claims[ADMIN_ROLE_CLAIM_NAME] == ADMIN_ROLE_CLAIM_VALUE)
         } catch (exception: Exception) {
             throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "관리자 인증 토큰이 유효하지 않습니다.")
         }

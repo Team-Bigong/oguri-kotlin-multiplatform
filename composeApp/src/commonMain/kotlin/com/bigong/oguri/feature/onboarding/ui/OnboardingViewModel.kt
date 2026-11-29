@@ -9,10 +9,15 @@ import com.bigong.oguri.feature.onboarding.ui.model.OnboardingSideEffect
 import com.bigong.oguri.feature.onboarding.ui.model.OnboardingStep
 import com.bigong.oguri.feature.onboarding.ui.model.OnboardingUiState
 import dev.zacsweers.metro.Inject
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -22,10 +27,10 @@ class OnboardingViewModel(
     private val completeOnboardingUseCase: CompleteOnboardingUseCase,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(OnboardingUiState())
-    val uiState = _uiState.asStateFlow()
+    val uiState: StateFlow<OnboardingUiState> = _uiState.asStateFlow()
 
     private val _sideEffect = MutableSharedFlow<OnboardingSideEffect>(extraBufferCapacity = 1)
-    val sideEffect = _sideEffect.asSharedFlow()
+    val sideEffect: SharedFlow<OnboardingSideEffect> = _sideEffect.asSharedFlow()
 
     fun toggleServiceTermsChecked() {
         _uiState.update { currentUiState ->
@@ -66,97 +71,23 @@ class OnboardingViewModel(
     fun updateRemainingDayOffInput(inputText: String) {
         val sanitizedInput = sanitizeDayOffInput(inputText)
         _uiState.update { currentUiState ->
-            currentUiState.copy(
-                remainingDayOffInput = sanitizedInput,
-                remainingDayOffError = null,
-            )
+            currentUiState.copy(remainingDayOffInput = sanitizedInput).withValidatedDayOffInputs()
         }
     }
 
     fun updatePreferredDayOffInput(inputText: String) {
         val sanitizedInput = sanitizeDayOffInput(inputText)
         _uiState.update { currentUiState ->
-            currentUiState.copy(
-                preferredDayOffInput = sanitizedInput,
-                preferredDayOffError = null,
-            )
-        }
-    }
-
-    fun commitRemainingDayOffInput() {
-        val currentUiState = uiState.value
-        val remainingDayOff = currentUiState.remainingDayOffInput.toIntOrNull()
-        val preferredDayOff = currentUiState.preferredDayOffInput.toIntOrNull()
-        val validation =
-            validateOnboardingLeaveDaysUseCase(
-                remainingDayOff = remainingDayOff,
-                preferredDayOff = preferredDayOff,
-            )
-
-        _uiState.update {
-            it.copy(
-                isRemainingDayOffConfirmed =
-                    it.isRemainingDayOffConfirmed ||
-                        (remainingDayOff != null && validation.remainingDayOffError == null),
-                remainingDayOffError = if (currentUiState.remainingDayOffInput.isBlank()) null else validation.remainingDayOffError,
-                preferredDayOffError =
-                    if (currentUiState.preferredDayOffInput.isBlank()) {
-                        null
-                    } else {
-                        validation.preferredDayOffError
-                    },
-                isPreferredDayOffConfirmed =
-                    if (currentUiState.preferredDayOffInput.isBlank()) {
-                        it.isPreferredDayOffConfirmed
-                    } else {
-                        it.isPreferredDayOffConfirmed && validation.preferredDayOffError == null
-                    },
-            )
-        }
-    }
-
-    fun commitPreferredDayOffInput() {
-        val currentUiState = uiState.value
-        val remainingDayOff = currentUiState.remainingDayOffInput.toIntOrNull()
-        val preferredDayOff = currentUiState.preferredDayOffInput.toIntOrNull()
-        val validation =
-            validateOnboardingLeaveDaysUseCase(
-                remainingDayOff = remainingDayOff,
-                preferredDayOff = preferredDayOff,
-            )
-
-        _uiState.update {
-            it.copy(
-                isPreferredDayOffConfirmed =
-                    it.isPreferredDayOffConfirmed ||
-                        (preferredDayOff != null && validation.preferredDayOffError == null),
-                preferredDayOffError = if (currentUiState.preferredDayOffInput.isBlank()) null else validation.preferredDayOffError,
-                remainingDayOffError = if (currentUiState.remainingDayOffInput.isBlank()) null else validation.remainingDayOffError,
-            )
+            currentUiState.copy(preferredDayOffInput = sanitizedInput).withValidatedDayOffInputs()
         }
     }
 
     fun completeOnboarding() {
-        if (uiState.value.isSubmitting) {
-            return
-        }
-        val remainingDayOff = uiState.value.remainingDayOffInput.toIntOrNull()
-        val preferredDayOff = uiState.value.preferredDayOffInput.toIntOrNull()
-        val validation =
-            validateOnboardingLeaveDaysUseCase(
-                remainingDayOff = remainingDayOff,
-                preferredDayOff = preferredDayOff,
-            )
-        val canComplete = validation.isValid && remainingDayOff != null && preferredDayOff != null
-        if (!canComplete) {
-            _uiState.update { currentUiState ->
-                currentUiState.copy(
-                    remainingDayOffError = validation.remainingDayOffError,
-                    preferredDayOffError = validation.preferredDayOffError,
-                )
-            }
-            return
-        }
+        val currentUiState = uiState.value
+        if (!currentUiState.canStartSubmission || !currentUiState.hasValidDayOffInputs) return
+
+        val remainingDayOff = currentUiState.remainingDayOffInput.toIntOrNull() ?: return
+        val preferredDayOff = currentUiState.preferredDayOffInput.toIntOrNull() ?: return
         completeOnboardingWithDayOff(
             remainingDayOff = remainingDayOff,
             preferredDayOff = preferredDayOff,
@@ -164,19 +95,6 @@ class OnboardingViewModel(
     }
 
     fun skipOnboardingLeaveDays() {
-        if (uiState.value.isSubmitting) {
-            return
-        }
-        _uiState.update { currentUiState ->
-            currentUiState.copy(
-                remainingDayOffInput = ValidateOnboardingLeaveDaysUseCase.DEFAULT_REMAINING_DAY_OFF.toString(),
-                preferredDayOffInput = ValidateOnboardingLeaveDaysUseCase.DEFAULT_PREFERRED_DAY_OFF.toString(),
-                isRemainingDayOffConfirmed = true,
-                isPreferredDayOffConfirmed = true,
-                remainingDayOffError = null,
-                preferredDayOffError = null,
-            )
-        }
         completeOnboardingWithDayOff(
             remainingDayOff = ValidateOnboardingLeaveDaysUseCase.DEFAULT_REMAINING_DAY_OFF,
             preferredDayOff = ValidateOnboardingLeaveDaysUseCase.DEFAULT_PREFERRED_DAY_OFF,
@@ -191,35 +109,43 @@ class OnboardingViewModel(
             return
         }
         viewModelScope.launch {
-            runCatching {
+            var isCompleted = false
+            try {
                 completeOnboardingUseCase(
                     preferredDayOff = preferredDayOff,
                     remainingDayOff = remainingDayOff,
                 )
-            }.onSuccess {
-                _sideEffect.tryEmit(OnboardingSideEffect.OnboardingCompleted)
-            }.onFailure {
+                ensureActive()
+                isCompleted = true
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (_: Exception) {
                 _sideEffect.tryEmit(OnboardingSideEffect.OnboardingFailed)
-            }.also {
+            } finally {
                 _uiState.update { currentUiState ->
-                    currentUiState.copy(isSubmitting = false)
+                    currentUiState.copy(isSubmitting = false, isCompleted = isCompleted)
                 }
             }
         }
     }
 
-    private fun startSubmitting(): Boolean {
-        var canSubmit = false
-        _uiState.update { currentUiState ->
-            if (currentUiState.isSubmitting) {
-                currentUiState
-            } else {
-                canSubmit = true
-                currentUiState.copy(isSubmitting = true)
-            }
-        }
-        return canSubmit
+    private fun OnboardingUiState.withValidatedDayOffInputs(): OnboardingUiState {
+        val validation =
+            validateOnboardingLeaveDaysUseCase(
+                remainingDayOff = remainingDayOffInput.toIntOrNull(),
+                preferredDayOff = preferredDayOffInput.toIntOrNull(),
+            )
+        return copy(
+            remainingDayOffError = validation.remainingDayOffError,
+            preferredDayOffError = validation.preferredDayOffError,
+        )
     }
+
+    private fun startSubmitting(): Boolean =
+        _uiState
+            .getAndUpdate { currentUiState ->
+                if (currentUiState.canStartSubmission) currentUiState.copy(isSubmitting = true) else currentUiState
+            }.canStartSubmission
 
     private fun sanitizeDayOffInput(inputText: String): String = inputText.filter { character -> character.isDigit() }.take(2)
 }
