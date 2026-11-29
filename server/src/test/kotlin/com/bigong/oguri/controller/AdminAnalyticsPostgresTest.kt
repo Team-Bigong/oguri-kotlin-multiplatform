@@ -105,6 +105,33 @@ class AdminAnalyticsPostgresTest {
         assertEquals(date.toString(), result["window"]["from"].asText())
     }
 
+    @Test
+    fun `등록한 캠페인의 페이지 열기와 스토어 클릭을 함께 집계한다`() {
+        val adminToken = login()
+        val prefix = "/api/admin/v1/analytics"
+        call("POST", "$prefix/campaigns", 200, adminToken, mapOf(
+            "code" to "campaign-fixture", "name" to "웹 유입 검증", "source" to "test", "medium" to "campaign",
+        ))
+        val page = mapOf(
+            "pageId" to UUID.randomUUID(), "page" to "official",
+            "source" to "test", "medium" to "campaign", "campaign" to "campaign-fixture",
+        )
+        val start = LocalDate.now(analyticsTimeZone)
+        val receiver = "/api/v1/analytics/web-events"
+        val opened = call("POST", receiver, 200, body = page + mapOf("eventId" to UUID.randomUUID(), "name" to "web_landing_viewed"))
+        val clicked = call("POST", receiver, 200, body = page + mapOf("eventId" to UUID.randomUUID(), "name" to "web_store_link_clicked", "store" to "PLAY"))
+        assertEquals("accepted", opened["status"].asText())
+        assertEquals("accepted", clicked["status"].asText())
+        for (filter in listOf("", "&page=official")) {
+            val now = LocalDate.now(analyticsTimeZone)
+            val result = call("GET", "$prefix/acquisition?acquisition=web&from=$start&to=$now&campaign=campaign-fixture$filter", 200, adminToken)
+            val row = result["sections"].first { it["key"].asText() == "acquisition-web" }["rows"].single()["cells"]
+            assertEquals("웹 유입 검증", row[3].asText())
+            assertEquals(listOf(1, 1, 1), (5..7).map { row[it].asInt() })
+            assertEquals(100.0, row[8].asDouble())
+        }
+    }
+
     private fun event(name: String, at: Instant, platform: String = "Android", session: UUID = UUID.randomUUID(), sequence: Long = 1): Map<String, Any> =
         mapOf("eventId" to UUID.randomUUID(), "name" to name, "schemaVersion" to 1, "occurredAt" to at,
             "sessionId" to session, "sessionSequence" to sequence, "platform" to platform, "appVersion" to "1.3.6", "deviceModel" to "Test Device")

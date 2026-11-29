@@ -29,9 +29,9 @@ class AdminAnalyticsController(
     private val acquisition: AnalyticsAcquisition,
     private val verification: AnalyticsVerification,
 ) {
-    @GetMapping("/{page:overview|users|recommendations|travel|events|acquisition|collection}")
-    fun dashboard(@PathVariable page: String, filters: AnalyticsFilters): AnalyticsDashboard =
-        dashboards.show(page, filters).let { if (page == "collection") it.copy(testEnabled = verification.enabled) else it }
+    @GetMapping("/{reportName:overview|users|recommendations|travel|events|acquisition|collection}")
+    fun dashboard(@PathVariable reportName: String, filters: AnalyticsFilters): AnalyticsDashboard =
+        dashboards.show(reportName, filters).let { if (reportName == "collection") it.copy(testEnabled = verification.enabled) else it }
 
     @GetMapping("/collection/test-events")
     fun testEvents(@RequestParam code: String): List<AnalyticsVerificationEvent> = verification.read(code)
