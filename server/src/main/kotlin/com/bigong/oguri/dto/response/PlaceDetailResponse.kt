@@ -1,5 +1,6 @@
 package com.bigong.oguri.dto.response
 
+import com.fasterxml.jackson.annotation.JsonProperty
 import io.swagger.v3.oas.annotations.media.Schema
 
 data class PlaceDetailResponse(
@@ -12,6 +13,7 @@ data class PlaceDetailResponse(
     @field:Schema(description = "상세 상단 이미지 URL 목록")
     val thumbnailUrls: List<String>,
     @field:Schema(description = "장소 저장 여부", example = "true")
+    @get:JsonProperty("saved")
     val isSaved: Boolean,
     @field:Schema(description = "환율 정보")
     val exchangeRateInfo: ExchangeRateResponse?,
