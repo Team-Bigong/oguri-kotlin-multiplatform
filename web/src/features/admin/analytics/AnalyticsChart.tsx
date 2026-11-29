@@ -215,7 +215,7 @@ export function HorizontalBars({ title, unit, bars }: { title: string, unit?: st
     {hasComparison && <figcaption className="admin-chart-caption"><span><span className="admin-chart-comparison-key" />직전 기간</span></figcaption>}
     <ul>{bars.map((bar, index) => <li key={index}>
       <div className="admin-bar-heading"><span>{bar.label}</span><strong>{showCell(bar.value, unit)}</strong></div>
-      <div className="admin-bar-track" aria-hidden="true">
+      <div className="admin-bar-track" data-comparison={hasComparison || undefined} aria-hidden="true">
         {bar.value != null && <span className="admin-bar-fill" style={{ width: `${Math.max(0, bar.value) * 100 / maximum}%` }} />}
         {bar.comparison != null && <span className="admin-bar-prior" style={{ width: `${Math.max(0, bar.comparison) * 100 / maximum}%` }} />}
       </div>

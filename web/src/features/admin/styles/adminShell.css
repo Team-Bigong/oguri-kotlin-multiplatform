@@ -300,8 +300,10 @@
 .admin-bar-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 7px; }
 .admin-bar-heading strong { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .admin-bar-track, .admin-rank-bar { display: block; position: relative; min-height: 6px; margin: 5px 0; overflow: hidden; background: #f1f5f9; border-radius: 4px; }
+.admin-bar-track[data-comparison=true] { min-height: 11px; }
 .admin-bar-fill, .admin-rank-bar > span { display: block; height: 6px; background: var(--admin-mint); border-radius: inherit; }
 .admin-bar-prior { position: absolute; bottom: 0; left: 0; border-bottom: 2px dashed var(--admin-text); }
+.admin-bars .admin-chart-comparison-key { border-color: var(--admin-text); }
 .admin-ranking { margin-top: 15px; }
 .admin-rank-head { display: flex; justify-content: space-between; gap: 8px; padding: 0 7px 6px; color: var(--admin-muted); font-size: .8125rem; }
 .admin-ranking li + li { border-top: 1px solid var(--admin-border); }
