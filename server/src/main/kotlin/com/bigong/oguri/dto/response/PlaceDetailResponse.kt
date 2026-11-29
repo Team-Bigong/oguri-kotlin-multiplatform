@@ -42,6 +42,7 @@ data class ExperienceResponse(
     val thumbnailUrl: String,
     @field:Schema(description = "제휴/상세 페이지 이동 링크")
     val advertisementUrl: String,
+    val id: Long? = null,
 )
 
 data class PlaceRecommendPeriodResponse(
