@@ -52,7 +52,7 @@ export function ReportPage({query, href, refresh, reportId}: Props) {
       .then(result => { setDefinitions(Array.isArray(result) ? result : [result]); setLoading(false) })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return
-        setError(error instanceof Error ? error.message : "리포트를 불러오지 못했습니다.")
+        setError(error instanceof Error ? error.message : "리포트를 불러오지 못했어요.")
         setLoading(false)
       })
     return () => controller.abort()
@@ -62,7 +62,7 @@ export function ReportPage({query, href, refresh, reportId}: Props) {
   if (reportId && definitions[0]) return <ExplorationPage query={query} href={href} refresh={refresh} report={definitions[0]} />
   return <section className="admin-panel">
     <header><h2>리포트 목록</h2><a href={href("/admin/analytics/explore")} onClick={interceptAdminLink}>새 탐색 분석</a></header>
-    {definitions.length === 0 ? <p>저장한 리포트가 없습니다.</p> : <div className="admin-table-wrap">
+    {definitions.length === 0 ? <p>아직 저장한 리포트가 없어요.</p> : <div className="admin-table-wrap">
       <table className="admin-table"><thead><tr><th>제목</th><th>분석 유형</th><th>기간</th><th>현황 고정</th><th>수정 시각</th></tr></thead>
         <tbody>{definitions.map(report => <tr key={report.id}>
           <th scope="row"><a href={href("/admin/analytics/reports/" + report.id, false)} onClick={interceptAdminLink}>{report.title}</a></th>
@@ -129,7 +129,7 @@ export function ExplorationPage({query, href, refresh, report}: Props & { report
         }
       }).catch((error: unknown) => {
         if (controller.signal.aborted) return
-        setResultState({ loading: false, error: error instanceof Error ? error.message : "분석 결과를 불러오지 못했습니다." })
+        setResultState({ loading: false, error: error instanceof Error ? error.message : "분석 결과를 불러오지 못했어요." })
       })
   }
   useEffect(() => {
@@ -139,7 +139,7 @@ export function ExplorationPage({query, href, refresh, report}: Props & { report
       adminApiClient.get<EventDefinition[]>(endpoint + "/dictionary", controller.signal),
       adminApiClient.get<SavedDefinition<Segment>[]>(endpoint + "/segments", controller.signal),
     ]).then(([catalog, segments]) => { setDefinitions(catalog); setSavedSegments(segments) })
-      .catch(() => { if (!controller.signal.aborted) setCatalogError("이벤트 정의와 세그먼트를 불러오지 못했습니다.") })
+      .catch(() => { if (!controller.signal.aborted) setCatalogError("이벤트 정의와 세그먼트를 불러오지 못했어요. 페이지를 새로고침해 주세요.") })
     return () => controller.abort()
   }, [catalogVersion])
   useEffect(() => {
@@ -195,10 +195,10 @@ export function ExplorationPage({query, href, refresh, report}: Props & { report
       const saved = report && !duplicate ? await adminApiClient.put<SavedDefinition<Exploration>>(path, body)
         : await adminApiClient.post<SavedDefinition<Exploration>>(path, body)
       reportDialog.current?.close()
-      setSaveState({busy: false, error: "", message: "리포트를 저장했습니다."})
+      setSaveState({busy: false, error: "", message: "리포트를 저장했어요."})
       navigateAdmin(href("/admin/analytics/reports/" + saved.id, false))
     } catch (error) {
-      setSaveState({busy: false, error: error instanceof Error ? error.message : "리포트를 저장하지 못했습니다.", message: ""})
+      setSaveState({busy: false, error: error instanceof Error ? error.message : "리포트를 저장하지 못했어요. 다시 시도해 주세요.", message: ""})
     }
   }
   const saveSegment = async () => {
@@ -208,10 +208,10 @@ export function ExplorationPage({query, href, refresh, report}: Props & { report
       if (selectedSegment) await adminApiClient.put(endpoint + "/segments/" + selectedSegment, body)
       else await adminApiClient.post(endpoint + "/segments", body)
       setCatalogVersion(value => value + 1)
-      setSaveState({busy: false, error: "", message: "세그먼트를 저장했습니다."})
+      setSaveState({busy: false, error: "", message: "세그먼트를 저장했어요."})
       segmentDialog.current?.close()
     } catch (error) {
-      setSaveState({busy: false, error: error instanceof Error ? error.message : "세그먼트를 저장하지 못했습니다.", message: ""})
+      setSaveState({busy: false, error: error instanceof Error ? error.message : "세그먼트를 저장하지 못했어요. 다시 시도해 주세요.", message: ""})
     }
   }
   const patchSegment = (index: number, segment: Segment) => setDraft(value => ({...value,
@@ -221,10 +221,10 @@ export function ExplorationPage({query, href, refresh, report}: Props & { report
   return <>
     {report && <section className="admin-panel"><h2>{report.title}</h2><p className="admin-small">
       {report.recentDays ? `최근 ${report.recentDays}일` : "고정 날짜"} · 정의 버전 {report.definitionVersion}
-      {report.definitionVersion !== 1 && " · 현재 정의 버전 1로 조회합니다."}{report.pinned && " · 현황 고정됨"}
+      {report.definitionVersion !== 1 && " · 현재 정의 버전 1로 조회했어요."}{report.pinned && " · 현황 고정됨"}
     </p></section>}
     <CommonFilters page="explore" query={displayQuery} href={href} />
-    <div className="admin-tabs">
+    <div className="admin-tabs admin-segments" role="group" aria-label="분석 방식">
       {Object.entries(typeLabels).map(([type, title]) => <button type="button" aria-pressed={type === draft.type} key={type}
         onClick={() => changeType(type)}>{title}</button>)}
     </div>
@@ -233,10 +233,11 @@ export function ExplorationPage({query, href, refresh, report}: Props & { report
       <section className="admin-panel">
         <header><h2>분석 조건</h2><button className="admin-explore-toggle" type="button" aria-expanded={formOpen}
           aria-controls="admin-explore-settings" onClick={() => setFormOpen(value => !value)}>{formOpen ? "접기" : "열기"}</button></header>
-        <form id="admin-explore-settings" className={`admin-stack ${formOpen ? "is-expanded" : ""}`} onSubmit={event => {
-          event.preventDefault()
-          run()
-        }}>
+        <form id="admin-explore-settings" className={`admin-stack ${formOpen ? "is-expanded" : ""}`}
+          onInvalid={() => setFormOpen(true)} onSubmit={event => {
+            event.preventDefault()
+            run()
+          }}>
           {draft.type === "retention" && <div className="admin-actions">
             <button type="button" onClick={() => useRetention("register")}>가입 후 앱 활성</button>
             <button type="button" onClick={() => useRetention("travel")}>같은 여행 다시 표시</button>
@@ -270,10 +271,15 @@ export function ExplorationPage({query, href, refresh, report}: Props & { report
             {controls.windows.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>}
           {draft.type === "retention" && <label>재방문 기준<select value={draft.retention} onChange={event => setDraft({...draft, retention: event.target.value})}>
             {["D1", "D7", "D30", "D7-D30"].map(value => <option key={value} value={value}>{value === "D7-D30" ? "D7~D30 중 한 번 이상" : value + " 당일"}</option>)}</select></label>}
+          <details className="admin-explore-advanced" open={Object.keys(draft.filters).some(key => key !== "platform" && key in environmentLabels && Boolean(draft.filters[key])) || undefined}>
+            <summary>기기·유입 필터</summary>
+            <div className="admin-stack">
           {Object.entries(environmentLabels).filter(([key]) => key !== "platform").map(([key, label]) => <label key={key}>{label}
             <input value={String(draft.filters[key] ?? "")} maxLength={64}
               onChange={event => setDraft(value => ({...value, filters: {...value.filters, [key]: event.target.value || undefined} as Exploration["filters"]}))} />
           </label>)}
+            </div>
+          </details>
           {draft.segments.map((segment, index) => <fieldset className="admin-stack" key={index}>
             <legend>세그먼트 {index + 1}</legend>
             <StepFields definitions={definitions} step={segment.step} update={step => patchSegment(index, {...segment, step})} />
@@ -297,7 +303,9 @@ export function ExplorationPage({query, href, refresh, report}: Props & { report
           {draft.segments.length > 0 && <button type="button" onClick={() => {
             setSaveState({busy: false, error: "", message: ""}); segmentDialog.current?.showModal()
           }}>세그먼트 1 저장</button>}
-          <button className="admin-primary" type="submit" disabled={definitions.length === 0 || resultState.loading}>분석 실행</button>
+          <button className="admin-primary admin-run-analysis" type="submit" disabled={definitions.length === 0 || resultState.loading}>
+            {resultState.loading ? "분석 중" : "분석 실행"}
+          </button>
         </form>
       </section>
       <div className="admin-sections">
@@ -311,7 +319,10 @@ export function ExplorationPage({query, href, refresh, report}: Props & { report
           {saveState.message && <p role="status">{saveState.message}</p>}
           {resultState.loading && <p role="status">불러오는 중</p>}
           {resultState.error && <p role="alert">{resultState.error} <button type="button" onClick={() => run()}>다시 시도</button></p>}
-          {!snapshot && !resultState.loading && !resultState.error && <p>분석 조건을 정한 뒤 실행해 주세요.</p>}
+          {!snapshot && !resultState.loading && !resultState.error && <div className="admin-empty admin-explore-empty">
+            <p>이벤트와 조건을 선택하면 여기에 분석 결과가 표시돼요.</p>
+            <button type="submit" form="admin-explore-settings" className="admin-primary" disabled={definitions.length === 0}>현재 조건으로 분석</button>
+          </div>}
           {snapshot && <p className="admin-small">한국 시간 · {snapshot.data.window.from} ~ {snapshot.data.window.to} · 집계 반영 기준 {instantText(snapshot.data.window.generatedAt)}</p>}
         </section>
         {snapshot?.data.sections.map(section => <SectionPanel key={section.key} section={section} href={href}

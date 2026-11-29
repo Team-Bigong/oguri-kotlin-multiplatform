@@ -19,7 +19,10 @@ export function AdminLoginView({
       event.preventDefault()
       if (!loginLoading) onSubmit()
     }}>
-      <h1 id="admin-login-heading">오구리 어드민</h1>
+      <header className="admin-auth-brand">
+        <img src="/assets/official/app-icon.png" alt="" width="52" height="52" />
+        <h1 id="admin-login-heading">오구리 어드민</h1>
+      </header>
       <label>아이디<input name="username" autoComplete="username" value={loginUsername}
         onChange={event => onChangeUsername(event.target.value)} required /></label>
       <label>비밀번호<input name="password" type="password" autoComplete="current-password" value={loginPassword}

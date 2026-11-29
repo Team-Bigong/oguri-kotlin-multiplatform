@@ -61,7 +61,7 @@ export const requestQuery = (query: URLSearchParams) => {
 }
 export const showCell = (value: Cell, unit?: string | null, state?: string) => {
   if (value == null) return state ? statusLabel[state] ?? "—" : "—"
-  if (typeof value === "number") return numberText(value) + (unit ? (unit === "%" ? "%" : " " + unit) : "")
+  if (typeof value === "number") return numberText(value) + (unit ?? "")
   if (/^\d{4}-\d{2}-\d{2}T/.test(value) && !Number.isNaN(Date.parse(value))) return instantText(value)
   return value
 }

@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from "react"
 import { adminApiClient } from "../../../lib/apiClient"
 import { interceptAdminLink } from "../adminRoute"
 import type { AdminPage } from "../adminRoute"
+import { AdminIcon } from "../components/AdminIcon"
 import { ActivityControls, CommonFilters, DetailFilters } from "./AnalyticsFilters"
 import { Metrics, SectionPanel } from "./AnalyticsFigures"
 import { AcquisitionControls } from "./AcquisitionControls"
@@ -26,7 +27,8 @@ export function AnalyticsPage(props: AnalyticsPageProps) {
 
 function DashboardPage({page, query, href, refresh}: AnalyticsPageProps) {
   const parameters = requestQuery(query)
-  const [state, setState] = useState<{ key: string, data?: Dashboard, error?: string }>()
+  const [settled, setSettled] = useState<{ key: string, error?: string }>()
+  const [loaded, setLoaded] = useState<{ parameters: string, data: Dashboard }>()
   const [retry, setRetry] = useState(0)
   const [eventUnit, setEventUnit] = useState(1)
   const [pinned, setPinned] = useState<SavedDefinition<Exploration>[]>([])
@@ -39,12 +41,13 @@ function DashboardPage({page, query, href, refresh}: AnalyticsPageProps) {
     adminApiClient.get<Dashboard>(endpoint + "/" + path + (parameters ? "?" + parameters : ""), controller.signal)
       .then(data => {
         if (controller.signal.aborted) return
-        setState({ key, data })
+        setLoaded({ parameters, data })
+        setSettled({ key })
         if (data.eventDefinitions) setDefinitions(data.eventDefinitions)
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return
-        setState({ key, error: error instanceof Error ? error.message : "집계를 불러오지 못했습니다." })
+        setSettled({ key, error: error instanceof Error ? error.message : "집계를 불러오지 못했어요." })
       })
     return () => controller.abort()
   }, [key, page, parameters])
@@ -57,27 +60,36 @@ function DashboardPage({page, query, href, refresh}: AnalyticsPageProps) {
       .catch(() => { if (!controller.signal.aborted) setPinError(true) })
     return () => controller.abort()
   }, [page, refresh, retry])
-  const data = state?.key === key ? state.data : undefined
+  const data = loaded?.parameters === parameters ? loaded.data : undefined
+  const loading = settled?.key !== key
+  const error = !loading ? settled?.error : undefined
+  const { from, to } = displayedDates(query)
   return <>
     <CommonFilters page={page} query={query} href={href} />
     <DetailFilters page={page} query={query} href={href} definitions={definitions ?? undefined} />
     {page === "acquisition" && <AcquisitionControls query={query} href={href} reload={() => setRetry(value => value + 1)} />}
-    <p className="admin-status">한국 시간 · {displayedDates(query).from} ~ {displayedDates(query).to}
-      {data && " · 집계 반영 기준 " + instantText(data.window.generatedAt)}
-      {displayedDates(query).to === dateBefore(0) && " · 오늘 집계 중"}
-    </p>
-    {state?.key === key && state.error && <div className="admin-panel" role="alert">
-      <p>{state.error}</p><button type="button" onClick={() => setRetry(value => value + 1)}>다시 시도</button>
+    <div className="admin-query-meta">
+      <span><AdminIcon name="holidays" size={15} /> <time dateTime={from}>{from}</time><span aria-hidden="true">–</span><time dateTime={to}>{to}</time>
+        <small>한국 시간</small></span>
+      <span role="status">{loading ? "집계 불러오는 중" : data ? `집계 시각 ${instantText(data.window.generatedAt)}` : ""}
+        {to === dateBefore(0) && " · 오늘 집계 중"}</span>
+    </div>
+    {error && <div className="admin-panel admin-message" role="alert">
+      <p>{error}{data && " 마지막으로 불러온 집계를 표시하고 있어요."}</p>
+      <button type="button" onClick={() => setRetry(value => value + 1)}>다시 시도</button>
     </div>}
-    {state?.key !== key && <div className="admin-panel" role="status">
-      <p>불러오는 중</p><div className="admin-skeleton" aria-hidden="true" />
+    {loading && !data && <div className="admin-loading-layout" aria-hidden="true">
+      {["overview", "users", "travel"].includes(page) && <div className="admin-kpis">
+        {Array.from({ length: page === "travel" ? 3 : 4 }, (_, index) => <div className="admin-skeleton admin-skeleton-kpi" key={index} />)}
+      </div>}
+      <div className="admin-skeleton admin-skeleton-chart" />
     </div>}
     {data && <>
       {data.metrics.length > 0 && <Metrics data={data} href={href} />}
       <div className="admin-sections">
         {data.sections.map(section => <SectionPanel key={section.key}
           section={section} previous={data.comparison?.sections.find(item => item.key === section.key)}
-          href={href} holidays={data.holidays} rangeStart={data.window.from}
+          href={href} holidays={data.holidays} rangeStart={data.window.from} compact={page === "overview"}
           column={section.key === "activity" ? query.get("subject") === "installations" ? 2 : 1
             : section.key === "event-trend" ? eventUnit : undefined}
           toolbar={section.key === "activity" ? <ActivityControls query={query} href={href} />
@@ -88,7 +100,7 @@ function DashboardPage({page, query, href, refresh}: AnalyticsPageProps) {
         {data.testEnabled && <VerificationPanel href={href} />}
         {page === "overview" && (pinError || pinned.length > 0) && <section className="admin-panel" data-section="pinned">
           <h2>현황에 고정한 리포트</h2>
-          {pinError ? <p role="alert">고정한 리포트를 불러오지 못했습니다. <button type="button" onClick={() => setRetry(value => value + 1)}>다시 시도</button></p> :
+          {pinError ? <p role="alert">고정한 리포트를 불러오지 못했어요. <button type="button" onClick={() => setRetry(value => value + 1)}>다시 시도</button></p> :
             <ul className="admin-section-list">{pinned.map(report =>
               <li key={report.id}><a href={href("/admin/analytics/reports/" + report.id, false)} onClick={interceptAdminLink}>{report.title}</a>
                 <span className="admin-small"> · {typeLabels[report.definition.type]}
@@ -121,7 +133,7 @@ function VerificationPanel({ href }: { href: (path: string) => string }) {
         columns: [{ label: "이벤트" }, { label: "검증 결과" }, { label: "허용 속성" }, { label: "수신 시각" }],
         rows: rows.map(row => ({ cells: [row.name, row.status === "accepted" ? "수락" : "거절",
           Object.entries(row.properties).map(([key, value]) => `${key}=${value}`).join(", "), row.receivedAt] })),
-      })).catch(() => setError("테스트 이벤트를 불러오지 못했습니다. 실행 코드를 확인해 주세요."))
+      })).catch(() => setError("테스트 이벤트를 불러오지 못했어요. 실행 코드를 확인해 주세요."))
         .finally(() => setBusy(false))
     }}>
       <label>테스트 실행 코드 <input value={code} onChange={event => setCode(event.target.value)} maxLength={64}

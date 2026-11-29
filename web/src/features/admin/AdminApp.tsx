@@ -13,7 +13,6 @@ import type { AdminTab } from "./types/adminLocalTypes"
 
 export const AdminApp = (): React.JSX.Element => {
   const { width: windowWidth, height: windowHeight } = useWindowDimensions()
-  const isWideDesktopLayout = windowWidth >= 1360
   const route = useAdminRoute()
   const managementTab = managePage(route.page) ? route.page as AdminTab : null
   const [analyticsRefresh, setAnalyticsRefresh] = React.useState(0)
@@ -135,7 +134,6 @@ export const AdminApp = (): React.JSX.Element => {
       {managementTab ? <div className="admin-manage">
       {managementTab === "members" && <a href={route.href(adminPath("users"))} onClick={interceptAdminLink}>사용자 분석</a>}
       <AdminDashboardView
-        isWideDesktopLayout={isWideDesktopLayout}
         activeTab={managementTab}
         loading={loading}
         noticeMessage={noticeMessage}
@@ -181,27 +179,19 @@ export const AdminApp = (): React.JSX.Element => {
         }}
         onResetDestinationForm={resetDestinationFormWithCleanup}
         onLoadDestination={loadDestinationToForm}
-        onDeleteDestination={(destinationId) => {
-          void deleteDestination(destinationId)
-        }}
+        onDeleteDestination={deleteDestination}
         onSubmitMember={() => {
           void submitMember()
         }}
-        onDeleteMember={(memberId) => {
-          void deleteMember(memberId)
-        }}
+        onDeleteMember={deleteMember}
         onSubmitHoliday={() => {
           void submitHoliday()
         }}
-        onDeleteHoliday={(holidayId) => {
-          void deleteHoliday(holidayId)
-        }}
+        onDeleteHoliday={deleteHoliday}
         onSubmitCountry={() => {
           void submitCountry()
         }}
-        onDeleteCountry={(countryId) => {
-          void deleteCountry(countryId)
-        }}
+        onDeleteCountry={deleteCountry}
         onLoadCountry={loadCountryToForm}
       />
       </div> : <AnalyticsPage page={route.page} href={route.href} query={route.query} reportId={route.reportId} refresh={analyticsRefresh} />}

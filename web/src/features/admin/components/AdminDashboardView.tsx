@@ -18,7 +18,6 @@ import {
 import { createInitialCountryFormState, createInitialHolidayFormState, createInitialMemberFormState, parseFlightTimeMinutes } from "../utils/adminHelpers"
 
 type AdminDashboardViewProps = {
-  isWideDesktopLayout: boolean
   activeTab: AdminTab
   loading: boolean
   noticeMessage: string
@@ -63,20 +62,19 @@ type AdminDashboardViewProps = {
     event: React.ChangeEvent<HTMLInputElement>
   ) => void
   onSubmitDestination: () => void
-  onResetDestinationForm: () => void
-  onLoadDestination: (destination: Destination) => void
-  onDeleteDestination: (destinationId: number) => void
+  onResetDestinationForm: () => Promise<void>
+  onLoadDestination: (destination: Destination) => Promise<void>
+  onDeleteDestination: (destinationId: number) => Promise<void>
   onSubmitMember: () => void
-  onDeleteMember: (memberId: string) => void
+  onDeleteMember: (memberId: string) => Promise<void>
   onSubmitHoliday: () => void
-  onDeleteHoliday: (holidayId: number) => void
+  onDeleteHoliday: (holidayId: number) => Promise<void>
   onSubmitCountry: () => void
-  onDeleteCountry: (countryId: number) => void
+  onDeleteCountry: (countryId: number) => Promise<void>
   onLoadCountry: (country: Country) => void
 }
 
 export const AdminDashboardView = ({
-  isWideDesktopLayout,
   activeTab,
   loading,
   noticeMessage,
@@ -129,14 +127,10 @@ export const AdminDashboardView = ({
   onDeleteCountry,
   onLoadCountry
 }: AdminDashboardViewProps): React.JSX.Element => {
-  const counts = {
-    destinations: destinations.length, members: members.length, countries: countries.length, holidays: publicHolidays.length
-  }
   return (
     <View style={styles.mainPanel}>
-          {!loading && !errorMessage && <p className="admin-small" role="status">전체 {counts[activeTab].toLocaleString("ko-KR")}건</p>}
-          {noticeMessage.length > 0 && <Text style={styles.noticeText}>{noticeMessage}</Text>}
-          {errorMessage.length > 0 && <Text style={styles.errorText}>{errorMessage}</Text>}
+          {noticeMessage.length > 0 && <Text accessibilityLiveRegion="polite" style={styles.noticeText}>{noticeMessage}</Text>}
+          {errorMessage.length > 0 && <Text accessibilityRole="alert" style={styles.errorText}>{errorMessage}</Text>}
           {isUploadingImages && (
             <View style={styles.uploadStatusCard}>
               <ActivityIndicator color="#2a6bd8" />
@@ -157,7 +151,8 @@ export const AdminDashboardView = ({
             <View style={styles.contentInnerContainer}>
               {activeTab === "destinations" && (
                 <DestinationsSection
-                  isWideDesktopLayout={isWideDesktopLayout}
+                  totalCount={destinations.length}
+                  selectedItem={destinations.find(item => item.id === destinationFormState.selectedId)}
                   countries={countries}
                   storageCountryOptions={storageCountryOptions}
                   selectedStorageCountryOption={selectedStorageCountryOption}
@@ -184,7 +179,8 @@ export const AdminDashboardView = ({
 
               {activeTab === "members" && (
                 <MembersSection
-                  isWideDesktopLayout={isWideDesktopLayout}
+                  totalCount={members.length}
+                  selectedItem={members.find(item => item.id === memberFormState.selectedId)}
                   memberFormState={memberFormState}
                   setMemberFormState={setMemberFormState}
                   filteredMembers={filteredMembers}
@@ -198,7 +194,8 @@ export const AdminDashboardView = ({
 
               {activeTab === "holidays" && (
                 <HolidaysSection
-                  isWideDesktopLayout={isWideDesktopLayout}
+                  totalCount={publicHolidays.length}
+                  selectedItem={publicHolidays.find(item => item.id === holidayFormState.selectedId)}
                   holidayFormState={holidayFormState}
                   setHolidayFormState={setHolidayFormState}
                   filteredPublicHolidays={filteredPublicHolidays}
@@ -212,7 +209,8 @@ export const AdminDashboardView = ({
 
               {activeTab === "countries" && (
                 <CountriesSection
-                  isWideDesktopLayout={isWideDesktopLayout}
+                  totalCount={countries.length}
+                  selectedItem={countries.find(item => item.id === countryFormState.selectedId)}
                   countryFormState={countryFormState}
                   setCountryFormState={setCountryFormState}
                   filteredCountries={filteredCountries}

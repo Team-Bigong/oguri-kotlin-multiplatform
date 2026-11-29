@@ -1,14 +1,15 @@
 import React from "react"
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native"
+import { ActivityIndicator, Pressable, Text, View } from "react-native"
 import { Country, Destination } from "../../../types/admin"
 import { htmlFieldStyle, htmlImagePreviewStyle, htmlImageUrlLinkStyle, styles } from "../styles/adminStyles"
 import { DestinationFormState, StorageCountryOption } from "../types/adminLocalTypes"
-import { AdminManagementEditor } from "./AdminManagementEditor"
+import { AdminManagementWorkspace } from "./AdminManagementWorkspace"
 import { ActionButton } from "./ActionButton"
 import { LabelInput } from "./LabelInput"
 
 type DestinationsSectionProps = {
-  isWideDesktopLayout: boolean
+  totalCount: number
+  selectedItem?: Destination
   countries: Country[]
   storageCountryOptions: StorageCountryOption[]
   selectedStorageCountryOption: StorageCountryOption | undefined
@@ -24,16 +25,17 @@ type DestinationsSectionProps = {
   handleExperienceThumbnailFileSelection: (experienceIndex: number, event: React.ChangeEvent<HTMLInputElement>) => void
   uploadingExperienceIndexes: number[]
   onSubmitDestination: () => void
-  onResetDestinationForm: () => void
+  onResetDestinationForm: () => Promise<void>
   destinationListSearchKeyword: string
   setDestinationListSearchKeyword: (value: string) => void
   filteredDestinations: Destination[]
-  onLoadDestination: (destination: Destination) => void
+  onLoadDestination: (destination: Destination) => Promise<void>
   onDeleteDestination: (destinationId: number) => void
 }
 
 export const DestinationsSection = ({
-  isWideDesktopLayout,
+  totalCount,
+  selectedItem,
   countries,
   storageCountryOptions,
   selectedStorageCountryOption,
@@ -56,53 +58,14 @@ export const DestinationsSection = ({
   onLoadDestination,
   onDeleteDestination
 }: DestinationsSectionProps): React.JSX.Element => {
-  const formatWeatherText = (temperature: number | null, precipitationMillimeter: number | null): string => {
-    if (temperature == null || precipitationMillimeter == null) {
-      return "-"
-    }
-    return `${temperature}°C / ${precipitationMillimeter}mm`
-  }
-
   return (
-    <View style={[styles.destinationsWorkspace, !isWideDesktopLayout && styles.destinationsWorkspaceStacked]}>
-      <View style={[styles.destinationListColumn, !isWideDesktopLayout && styles.destinationListColumnStacked]}>
-        <View style={[styles.sectionCard, styles.destinationListPanel]}>
-          <Text style={styles.sectionTitle}>장소 목록</Text>
-          <Text style={styles.helperText}>오른쪽 목록에서 선택하면 왼쪽 폼으로 즉시 불러옵니다.</Text>
-          <input
-            value={destinationListSearchKeyword}
-            onChange={(event) => setDestinationListSearchKeyword(event.target.value)}
-            style={htmlFieldStyle}
-            placeholder="국가/도시/요약 검색"
-          />
-          <ScrollView style={styles.destinationListScrollArea} contentContainerStyle={styles.destinationListContainer}>
-            {filteredDestinations.map((destination) => (
-              <View style={styles.listItemCard} key={destination.id}>
-                <Text style={styles.listItemTitle}>{destination.countryName} · {destination.name}</Text>
-                <Text style={styles.listItemDescription}>{destination.summary ?? "(요약 없음)"}</Text>
-                <Text style={styles.listItemDescription}>
-                  날씨 1: {formatWeatherText(destination.weatherTemp1, destination.weatherPrecipitationMm1)}
-                </Text>
-                <Text style={styles.listItemDescription}>
-                  날씨 2: {formatWeatherText(destination.weatherTemp2, destination.weatherPrecipitationMm2)}
-                </Text>
-                <Text style={styles.listItemDescription}>이미지 {destination.images.length}장</Text>
-                <Text style={styles.listItemDescription}>체험 {destination.experiences.length}건</Text>
-                <View style={styles.rowButtonContainer}>
-                  <ActionButton label="불러오기" variant="secondary" onPress={() => onLoadDestination(destination)} />
-                  <ActionButton label="삭제" variant="danger" onPress={() => onDeleteDestination(destination.id)} />
-                </View>
-              </View>
-            ))}
-            {filteredDestinations.length === 0 && (
-              <Text style={styles.helperText}>검색 결과가 없습니다.</Text>
-            )}
-          </ScrollView>
-        </View>
-      </View>
-      <AdminManagementEditor selectedId={destinationFormState.selectedId} heading="장소 등록·편집">
-        <View style={styles.sectionCard}>
-          <Text style={styles.sectionTitle}>장소 추가/수정</Text>
+    <AdminManagementWorkspace entity="장소" searchLabel="국가·도시·요약 검색" search={destinationListSearchKeyword}
+      onSearch={setDestinationListSearchKeyword} items={filteredDestinations} totalCount={totalCount}
+      selectedItem={selectedItem} locked={uploadingDestinationImageCount > 0 || uploadingExperienceIndexes.length > 0} onReset={onResetDestinationForm} onDelete={onDeleteDestination}
+        title={destination => destination.name}
+        detail={destination => `${destination.countryName} · 사진 ${destination.images.length}장 · 체험 ${destination.experiences.length}건`}
+        onSelect={onLoadDestination}>
+        <View style={styles.editorFields}>
           <View style={styles.row}>
             <Text style={styles.fieldLabel}>국가</Text>
             <input
@@ -192,7 +155,7 @@ export const DestinationsSection = ({
             onChangeText={(value) => setDestinationFormState((previousState) => ({ ...previousState, description: value }))}
           />
 
-          <View style={styles.rowSplitContainer}>
+          <div className="admin-field-grid">
             <LabelInput
               label="추천 시작 월 1"
               value={destinationFormState.recommendStartMonth1}
@@ -205,9 +168,9 @@ export const DestinationsSection = ({
               keyboardType="numeric"
               onChangeText={(value) => setDestinationFormState((previousState) => ({ ...previousState, recommendEndMonth1: value }))}
             />
-          </View>
+          </div>
 
-          <View style={styles.rowSplitContainer}>
+          <div className="admin-field-grid">
             <LabelInput
               label="추천 시작 월 2"
               value={destinationFormState.recommendStartMonth2}
@@ -220,7 +183,7 @@ export const DestinationsSection = ({
               keyboardType="numeric"
               onChangeText={(value) => setDestinationFormState((previousState) => ({ ...previousState, recommendEndMonth2: value }))}
             />
-          </View>
+          </div>
 
           <LabelInput
             label="비행 시간(분)"
@@ -239,7 +202,7 @@ export const DestinationsSection = ({
             <Text style={styles.helperText}>추천 기간 1/2에 맞춰 평균 온도와 월 강수량을 함께 입력합니다.</Text>
           </View>
 
-          <View style={styles.rowSplitContainer}>
+          <div className="admin-field-grid">
             <LabelInput
               label="추천 기간 1 온도 (°C)"
               value={destinationFormState.weatherTemp1}
@@ -252,9 +215,9 @@ export const DestinationsSection = ({
               keyboardType="numeric"
               onChangeText={(value) => setDestinationFormState((previousState) => ({ ...previousState, weatherPrecipitationMm1: value }))}
             />
-          </View>
+          </div>
 
-          <View style={styles.rowSplitContainer}>
+          <div className="admin-field-grid">
             <LabelInput
               label="추천 기간 2 온도 (°C)"
               value={destinationFormState.weatherTemp2}
@@ -267,7 +230,7 @@ export const DestinationsSection = ({
               keyboardType="numeric"
               onChangeText={(value) => setDestinationFormState((previousState) => ({ ...previousState, weatherPrecipitationMm2: value }))}
             />
-          </View>
+          </div>
 
           <View style={styles.uploadRow}>
             <Text style={styles.fieldLabel}>사진 업로드</Text>
@@ -432,7 +395,6 @@ export const DestinationsSection = ({
             <ActionButton label="폼 초기화" variant="secondary" onPress={onResetDestinationForm} />
           </View>
         </View>
-      </AdminManagementEditor>
-    </View>
+    </AdminManagementWorkspace>
   )
 }

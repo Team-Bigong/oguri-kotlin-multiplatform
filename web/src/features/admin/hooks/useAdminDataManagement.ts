@@ -84,8 +84,8 @@ type UseAdminDataManagementResult = {
   deleteHoliday: (holidayId: number) => Promise<void>
   submitCountry: () => Promise<void>
   deleteCountry: (countryId: number) => Promise<void>
-  resetDestinationFormWithCleanup: () => void
-  loadDestinationToForm: (destination: Destination) => void
+  resetDestinationFormWithCleanup: () => Promise<void>
+  loadDestinationToForm: (destination: Destination) => Promise<void>
   loadCountryToForm: (country: Country) => void
 }
 
@@ -246,7 +246,7 @@ export const useAdminDataManagement = (activeTab: AdminTab | null): UseAdminData
   useEffect(() => {
     const expire = () => {
       setIsAuthenticated(false)
-      setErrorMessage("관리자 세션이 만료되었습니다. 다시 로그인해 주세요.")
+      setErrorMessage("로그인 시간이 지났어요. 다시 로그인해 주세요.")
     }
     window.addEventListener(ADMIN_SESSION_EXPIRED, expire)
     return () => window.removeEventListener(ADMIN_SESSION_EXPIRED, expire)
@@ -254,7 +254,7 @@ export const useAdminDataManagement = (activeTab: AdminTab | null): UseAdminData
 
   const submitAdminLogin = useCallback(async () => {
     if (loginUsername.trim().length === 0 || loginPassword.trim().length === 0) {
-      setErrorMessage("아이디와 비밀번호를 모두 입력해주세요.")
+      setErrorMessage("아이디와 비밀번호를 모두 입력해 주세요.")
       return
     }
 
@@ -272,9 +272,9 @@ export const useAdminDataManagement = (activeTab: AdminTab | null): UseAdminData
       setAdminAccessToken(response.accessToken)
       setIsAuthenticated(true)
       setLoginPassword("")
-      setNoticeMessage("관리자 로그인에 성공했습니다.")
+      setNoticeMessage("")
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "로그인에 실패했습니다.")
+      setErrorMessage(error instanceof Error ? error.message : "로그인하지 못했어요. 아이디와 비밀번호를 확인해 주세요.")
     } finally {
       setLoginLoading(false)
     }
@@ -439,10 +439,15 @@ export const useAdminDataManagement = (activeTab: AdminTab | null): UseAdminData
 
     try {
       const targetDestination = destinations.find((destination) => destination.id === destinationId)
+      const pendingUploadUrls = destinationFormState.selectedId === destinationId
+        ? [...destinationFormState.newlyUploadedImageUrls, ...destinationFormState.newlyUploadedExperienceThumbnailUrls]
+        : []
       await adminApiClient.delete<void>(`/api/admin/v1/destinations/${destinationId}`)
+      setDestinationFormState(current => current.selectedId === destinationId ? createInitialDestinationFormState() : current)
       const failedDeleteCount = await deleteImagesInFirebaseStorage([
         ...(targetDestination?.images.map((image) => image.imageUrl) ?? []),
-        ...(targetDestination?.experiences.map((experience) => experience.thumbnailUrl) ?? [])
+        ...(targetDestination?.experiences.map((experience) => experience.thumbnailUrl) ?? []),
+        ...pendingUploadUrls
       ])
       if (failedDeleteCount > 0) {
         setNoticeMessage(`장소가 삭제되었습니다. 사진 ${failedDeleteCount}건은 Firebase 정리에 실패했습니다.`)
@@ -453,7 +458,8 @@ export const useAdminDataManagement = (activeTab: AdminTab | null): UseAdminData
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : "장소 삭제에 실패했습니다.")
     }
-  }, [deleteImagesInFirebaseStorage, destinations, loadAll])
+  }, [deleteImagesInFirebaseStorage, destinationFormState.selectedId, destinationFormState.newlyUploadedImageUrls,
+    destinationFormState.newlyUploadedExperienceThumbnailUrls, destinations, loadAll])
 
   const submitMember = useCallback(async () => {
     setErrorMessage("")
@@ -494,6 +500,7 @@ export const useAdminDataManagement = (activeTab: AdminTab | null): UseAdminData
 
     try {
       await adminApiClient.delete<void>(`/api/admin/v1/members/${memberId}`)
+      setMemberFormState(current => current.selectedId === memberId ? createInitialMemberFormState() : current)
       setNoticeMessage("사용자가 삭제되었습니다.")
       await loadAll()
     } catch (error) {
@@ -514,16 +521,16 @@ export const useAdminDataManagement = (activeTab: AdminTab | null): UseAdminData
 
       if (holidayFormState.selectedId == null) {
         await adminApiClient.post<PublicHoliday>("/api/admin/v1/public-holidays", payload)
-        setNoticeMessage("공휴일이 생성되었습니다.")
+        setNoticeMessage("공휴일을 등록했어요.")
       } else {
         await adminApiClient.put<PublicHoliday>(`/api/admin/v1/public-holidays/${holidayFormState.selectedId}`, payload)
-        setNoticeMessage("공휴일이 수정되었습니다.")
+        setNoticeMessage("공휴일을 저장했어요.")
       }
 
       setHolidayFormState(createInitialHolidayFormState())
       await loadAll()
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "공휴일 저장에 실패했습니다.")
+      setErrorMessage(error instanceof Error ? error.message : "공휴일을 저장하지 못했어요. 다시 시도해 주세요.")
     }
   }, [holidayFormState, loadAll])
 
@@ -533,10 +540,11 @@ export const useAdminDataManagement = (activeTab: AdminTab | null): UseAdminData
 
     try {
       await adminApiClient.delete<void>(`/api/admin/v1/public-holidays/${holidayId}`)
-      setNoticeMessage("공휴일이 삭제되었습니다.")
+      setHolidayFormState(current => current.selectedId === holidayId ? createInitialHolidayFormState() : current)
+      setNoticeMessage("공휴일을 삭제했어요.")
       await loadAll()
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "공휴일 삭제에 실패했습니다.")
+      setErrorMessage(error instanceof Error ? error.message : "공휴일을 삭제하지 못했어요. 다시 시도해 주세요.")
     }
   }, [loadAll])
 
@@ -579,6 +587,7 @@ export const useAdminDataManagement = (activeTab: AdminTab | null): UseAdminData
 
     try {
       await adminApiClient.delete<void>(`/api/admin/v1/countries/${countryId}`)
+      setCountryFormState(current => current.selectedId === countryId ? createInitialCountryFormState() : current)
       setNoticeMessage("국가가 삭제되었습니다.")
       await loadAll()
     } catch (error) {
@@ -586,59 +595,55 @@ export const useAdminDataManagement = (activeTab: AdminTab | null): UseAdminData
     }
   }, [loadAll])
 
-  const resetDestinationFormWithCleanup = useCallback((): void => {
-    void (async () => {
-      await cleanupPendingUploadedImages(
-        destinationFormState.newlyUploadedImageUrls,
-        destinationFormState.newlyUploadedExperienceThumbnailUrls
-      )
-      setDestinationFormState(createInitialDestinationFormState())
-    })()
+  const resetDestinationFormWithCleanup = useCallback(async (): Promise<void> => {
+    await cleanupPendingUploadedImages(
+      destinationFormState.newlyUploadedImageUrls,
+      destinationFormState.newlyUploadedExperienceThumbnailUrls
+    )
+    setDestinationFormState(createInitialDestinationFormState())
   }, [cleanupPendingUploadedImages, destinationFormState.newlyUploadedExperienceThumbnailUrls, destinationFormState.newlyUploadedImageUrls])
 
-  const loadDestinationToForm = useCallback((destination: Destination): void => {
-    void (async () => {
-      await cleanupPendingUploadedImages(
-        destinationFormState.newlyUploadedImageUrls,
-        destinationFormState.newlyUploadedExperienceThumbnailUrls
-      )
-      setDestinationFormState({
-        selectedId: destination.id,
-        countryId: destination.countryId == null ? "" : String(destination.countryId),
-        countryName: destination.countryName,
-        storageCountrySlug: parseStorageSlugsFromImageUrl(destination.images[0]?.imageUrl ?? "").countrySlug,
-        storageCitySlug: parseStorageSlugsFromImageUrl(destination.images[0]?.imageUrl ?? "").citySlug,
-        name: destination.name,
-        summary: destination.summary ?? "",
-        description: destination.description ?? "",
-        recommendStartMonth1: destination.recommendStartMonth1 == null ? "" : String(destination.recommendStartMonth1),
-        recommendEndMonth1: destination.recommendEndMonth1 == null ? "" : String(destination.recommendEndMonth1),
-        recommendStartMonth2: destination.recommendStartMonth2 == null ? "" : String(destination.recommendStartMonth2),
-        recommendEndMonth2: destination.recommendEndMonth2 == null ? "" : String(destination.recommendEndMonth2),
-        flightTime: destination.flightTimeMinutes == null ? "" : String(destination.flightTimeMinutes),
-        flightUrl: destination.flightUrl ?? "",
-        weatherTemp1: destination.weatherTemp1 == null ? "" : String(destination.weatherTemp1),
-        weatherPrecipitationMm1: destination.weatherPrecipitationMm1 == null ? "" : String(destination.weatherPrecipitationMm1),
-        weatherTemp2: destination.weatherTemp2 == null ? "" : String(destination.weatherTemp2),
-        weatherPrecipitationMm2: destination.weatherPrecipitationMm2 == null ? "" : String(destination.weatherPrecipitationMm2),
-        images: destination.images.map((image) => ({
-          imageUrl: image.imageUrl,
-          isThumbnail: image.isThumbnail,
-          sortOrder: image.sortOrder
-        })),
-        experiences: destination.experiences.map((experience) => ({
-          title: experience.title,
-          description: experience.description,
-          thumbnailUrl: experience.thumbnailUrl,
-          link: experience.link,
-          sortOrder: experience.sortOrder
-        })),
-        existingImageUrls: destination.images.map((image) => image.imageUrl),
-        existingExperienceThumbnailUrls: destination.experiences.map((experience) => experience.thumbnailUrl),
-        newlyUploadedImageUrls: [],
-        newlyUploadedExperienceThumbnailUrls: []
-      })
-    })()
+  const loadDestinationToForm = useCallback(async (destination: Destination): Promise<void> => {
+    await cleanupPendingUploadedImages(
+      destinationFormState.newlyUploadedImageUrls,
+      destinationFormState.newlyUploadedExperienceThumbnailUrls
+    )
+    setDestinationFormState({
+      selectedId: destination.id,
+      countryId: destination.countryId == null ? "" : String(destination.countryId),
+      countryName: destination.countryName,
+      storageCountrySlug: parseStorageSlugsFromImageUrl(destination.images[0]?.imageUrl ?? "").countrySlug,
+      storageCitySlug: parseStorageSlugsFromImageUrl(destination.images[0]?.imageUrl ?? "").citySlug,
+      name: destination.name,
+      summary: destination.summary ?? "",
+      description: destination.description ?? "",
+      recommendStartMonth1: destination.recommendStartMonth1 == null ? "" : String(destination.recommendStartMonth1),
+      recommendEndMonth1: destination.recommendEndMonth1 == null ? "" : String(destination.recommendEndMonth1),
+      recommendStartMonth2: destination.recommendStartMonth2 == null ? "" : String(destination.recommendStartMonth2),
+      recommendEndMonth2: destination.recommendEndMonth2 == null ? "" : String(destination.recommendEndMonth2),
+      flightTime: destination.flightTimeMinutes == null ? "" : String(destination.flightTimeMinutes),
+      flightUrl: destination.flightUrl ?? "",
+      weatherTemp1: destination.weatherTemp1 == null ? "" : String(destination.weatherTemp1),
+      weatherPrecipitationMm1: destination.weatherPrecipitationMm1 == null ? "" : String(destination.weatherPrecipitationMm1),
+      weatherTemp2: destination.weatherTemp2 == null ? "" : String(destination.weatherTemp2),
+      weatherPrecipitationMm2: destination.weatherPrecipitationMm2 == null ? "" : String(destination.weatherPrecipitationMm2),
+      images: destination.images.map((image) => ({
+        imageUrl: image.imageUrl,
+        isThumbnail: image.isThumbnail,
+        sortOrder: image.sortOrder
+      })),
+      experiences: destination.experiences.map((experience) => ({
+        title: experience.title,
+        description: experience.description,
+        thumbnailUrl: experience.thumbnailUrl,
+        link: experience.link,
+        sortOrder: experience.sortOrder
+      })),
+      existingImageUrls: destination.images.map((image) => image.imageUrl),
+      existingExperienceThumbnailUrls: destination.experiences.map((experience) => experience.thumbnailUrl),
+      newlyUploadedImageUrls: [],
+      newlyUploadedExperienceThumbnailUrls: []
+    })
   }, [cleanupPendingUploadedImages, destinationFormState.newlyUploadedExperienceThumbnailUrls, destinationFormState.newlyUploadedImageUrls])
 
   const loadCountryToForm = useCallback((country: Country): void => {

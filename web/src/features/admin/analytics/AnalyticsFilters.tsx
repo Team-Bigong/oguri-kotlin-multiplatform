@@ -3,6 +3,7 @@ import { interceptAdminLink, navigateAdmin } from "../adminRoute"
 import { dateBefore, displayedDates, environmentLabels, propertyLabels } from "./analyticsModel"
 import type { EventDefinition } from "./analyticsModel"
 import type { AdminPage } from "../adminRoute"
+import { AdminIcon } from "../components/AdminIcon"
 
 type Props = { page: AdminPage, query: URLSearchParams, href: (path: string) => string, definitions?: EventDefinition[] }
 
@@ -10,34 +11,59 @@ const setQuery = (href: Props["href"], values: Record<string, string>) => naviga
 
 export function CommonFilters({ page, query, href }: Props) {
   const dates = displayedDates(query)
-  const [custom, setCustom] = useState(query.get("range") === "custom")
-  const range = custom ? "custom" : query.get("range") ?? (query.has("from") ? "custom" : "30")
+  const queryKey = query.toString()
+  const [customDraft, setCustomDraft] = useState<string>()
+  const [dateError, setDateError] = useState("")
+  const range = query.get("range") ?? (query.has("from") ? "custom" : "30")
+  const custom = customDraft === queryKey || (range === "custom" && customDraft !== "closed:" + queryKey)
   const supportsPlatform = page !== "travel" && page !== "collection"
-  return <div className="admin-filters" role="group" aria-label="조회 필터">
-    <label>기간<select aria-label="기간" value={range} onChange={event => {
-      setCustom(event.target.value === "custom")
-      if (event.target.value !== "custom") setQuery(href, { range: event.target.value, from: dateBefore(Number(event.target.value)), to: dateBefore(1) })
-    }}>
-      <option value="7">최근 7일</option><option value="30">최근 30일</option><option value="90">최근 90일</option><option value="custom">직접 선택</option>
-    </select></label>
-    {range === "custom" && <form key={dates.from + dates.to} className="admin-actions" onSubmit={event => {
+  return <div className="admin-query" role="group" aria-label="조회 필터">
+    <div className="admin-filters admin-common-filters">
+      <div className="admin-range" role="group" aria-label="기간">
+        <AdminIcon name="holidays" />
+        <div className="admin-segments">
+          {[7, 30, 90].map(days => <button type="button" key={days} aria-label={`최근 ${days}일`}
+            aria-pressed={!custom && range === String(days)} onClick={() => {
+              setCustomDraft(undefined)
+              setDateError("")
+              setQuery(href, { range: String(days), from: dateBefore(days), to: dateBefore(1) })
+            }}>{days}일</button>)}
+          <button type="button" aria-expanded={custom} aria-controls="admin-custom-range" onClick={() => {
+            setDateError("")
+            setCustomDraft(custom ? "closed:" + queryKey : queryKey)
+          }}>직접 선택</button>
+        </div>
+      </div>
+      {supportsPlatform && <label className="admin-platform">플랫폼
+        <select aria-label="플랫폼" value={query.get("platform") ?? ""} onChange={event => setQuery(href, { platform: event.target.value })}>
+          <option value="">전체</option><option value="Android">Android</option><option value="iOS">iOS</option>
+        </select>
+      </label>}
+      {page !== "collection" && <label className="admin-compare">
+        <input type="checkbox" checked={query.get("comparison") === "true"}
+          onChange={event => setQuery(href, { comparison: event.target.checked ? "true" : "" })} />
+        이전 기간 비교
+      </label>}
+      {!supportsPlatform && query.has("platform") && <button type="button" onClick={() => setQuery(href, { platform: "" })}>전체 플랫폼으로 전환</button>}
+    </div>
+    {custom && <form id="admin-custom-range" key={dates.from + dates.to} className="admin-filters admin-custom-range" onSubmit={event => {
       event.preventDefault()
       const values = new FormData(event.currentTarget)
-      setQuery(href, { from: String(values.get("from")), to: String(values.get("to")), range: "custom" })
+      const from = String(values.get("from"))
+      const to = String(values.get("to"))
+      const duration = (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1
+      if (duration < 1 || duration > 90) {
+        setDateError("시작일과 종료일을 최대 90일 범위로 선택해 주세요.")
+        return
+      }
+      setDateError("")
+      setQuery(href, { from, to, range: "custom" })
     }}>
       <label>시작일<input name="from" type="date" defaultValue={dates.from} max={dateBefore(0)} required /></label>
       <label>종료일<input name="to" type="date" defaultValue={dates.to} max={dateBefore(0)} required /></label>
-      <button type="submit">적용</button>
+      <button type="submit" className="admin-primary">기간 적용</button>
+      {dateError && <p role="alert" className="admin-warning">{dateError}</p>}
     </form>}
-    {supportsPlatform && <label>플랫폼<select aria-label="플랫폼" value={query.get("platform") ?? ""} onChange={event => setQuery(href, { platform: event.target.value })}>
-      <option value="">전체</option><option value="Android">Android</option><option value="iOS">iOS</option>
-    </select></label>}
-    {page !== "collection" && <label>
-      <input type="checkbox" checked={query.get("comparison") === "true"}
-        onChange={event => setQuery(href, { comparison: event.target.checked ? "true" : "" })} />
-      이전 기간 비교
-    </label>}
-    {!supportsPlatform && query.has("platform") && <button type="button" onClick={() => setQuery(href, { platform: "" })}>전체 플랫폼으로 전환</button>}
   </div>
 }
 
@@ -59,9 +85,13 @@ export function DetailFilters({ page, query, href, definitions = [] }: Props) {
   }
   if (!["events", "users"].includes(page)) return null
   const property = query.get("property") ?? ""
+  const fields = Object.entries(environmentLabels).filter(([key]) => !["campaign", "platform"].includes(key))
+  const activeFields = fields.filter(([key]) => query.has(key))
+  const hasValue = page === "events" && Boolean(property)
+  const inputKey = fields.map(([key]) => query.get(key)).concat(query.get("value")).join("|")
   return <>
     {page === "events" && <div className="admin-filters">
-      <label>이벤트<input list="analytics-event-catalog" key={selectedEvent} defaultValue={eventDefinition?.label ?? selectedEvent}
+      <label>이벤트<input list="analytics-event-catalog" key={eventDefinition?.label ?? selectedEvent} defaultValue={eventDefinition?.label ?? selectedEvent}
         onChange={event => {
           const selected = definitions.find(item => [item.name, item.label].includes(event.target.value))
           if (selected) setQuery(href, { event: selected.name, property: "", value: "" })
@@ -71,28 +101,40 @@ export function DetailFilters({ page, query, href, definitions = [] }: Props) {
       <a href={href("/admin/analytics/explore?" + new URLSearchParams({ event: selectedEvent, ...(property ? { property, value: query.get("value") ?? "" } : {}),
         ...Object.fromEntries([...query].filter(([key]) => key in environmentLabels)) }))} onClick={interceptAdminLink}>탐색에서 열기</a>
     </div>}
-    <form className="admin-filters" key={query.toString()} onSubmit={event => {
-      event.preventDefault()
-      setQuery(href, Object.fromEntries([...new FormData(event.currentTarget)].map(([key, value]) => [key, String(value)])))
-    }}>
-      {Object.entries(environmentLabels).filter(([key]) => !["campaign", "platform"].includes(key)).map(([name, label]) => textField(name, label))}
-      {page === "events" && property && textField("value", "속성 값")}
-      <button type="submit">필터 적용</button>
+    <div className="admin-detail-tools">
       {select("dimension", "분류", [["", page === "users" ? "기기 모델" : "선택한 이벤트 속성"],
         ...Object.entries(environmentLabels).filter(([key]) => page === "users" ? ["osVersion", "deviceManufacturer", "deviceModel"].includes(key) : key !== "campaign")])}
-    </form>
+      <details className="admin-detail-filters" open={activeFields.length > 0 || hasValue || undefined}>
+        <summary>기기·버전 필터{activeFields.length > 0 ? ` (${activeFields.length})` : ""}</summary>
+        <form className="admin-filters admin-advanced-form" key={inputKey} onSubmit={event => {
+          event.preventDefault()
+          setQuery(href, Object.fromEntries([...new FormData(event.currentTarget)].map(([key, value]) => [key, String(value).trim()])))
+        }}>
+          {fields.map(([name, label]) => textField(name, label))}
+          {hasValue && textField("value", "속성 값")}
+          <div className="admin-actions">
+            <button type="submit" className="admin-primary">필터 적용</button>
+            {(activeFields.length > 0 || query.has("value")) && <button type="button" onClick={() =>
+              setQuery(href, Object.fromEntries([...fields.map(([key]) => key), "value"].map(key => [key, ""])))
+            }>필터 해제</button>}
+          </div>
+        </form>
+      </details>
+    </div>
   </>
 }
 
 export function ActivityControls({ query, href }: Pick<Props, "query" | "href">) {
-  return <>
-    <label><span className="admin-small">활성 구분 </span><select value={query.get("subject") ?? "members"}
-      onChange={event => setQuery(href, { subject: event.target.value })}>
-      <option value="members">회원 계정</option><option value="installations">비회원 설치</option>
-    </select></label>
-    <label><span className="admin-small">집계 범위 </span><select value={query.get("activityWindow") ?? "1"}
-      onChange={event => setQuery(href, { activityWindow: event.target.value })}>
-      <option value="1">일간</option><option value="7">7일</option><option value="30">30일</option>
-    </select></label>
-  </>
+  const subject = query.get("subject") === "installations" ? "installations" : "members"
+  return <div className="admin-activity-controls">
+    <div className="admin-segments" role="group" aria-label="활성 구분">
+      <button type="button" aria-pressed={subject === "members"} onClick={() => setQuery(href, { subject: "" })}>회원 계정</button>
+      <button type="button" aria-pressed={subject === "installations"} onClick={() => setQuery(href, { subject: "installations" })}>비회원 설치</button>
+    </div>
+    <label className="admin-activity-window"><span className="admin-visually-hidden">활성 집계 범위</span>
+      <select value={query.get("activityWindow") ?? "1"} onChange={event => setQuery(href, { activityWindow: event.target.value })}>
+        <option value="1">일간 활성</option><option value="7">7일 활성</option><option value="30">30일 활성</option>
+      </select>
+    </label>
+  </div>
 }
