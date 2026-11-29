@@ -1,5 +1,8 @@
 package com.bigong.oguri.service
 
+import com.bigong.oguri.analytics.AnalyticsCollector
+import com.bigong.oguri.analytics.AnalyticsEvents
+import com.bigong.oguri.config.AnalyticsActionContext
 import com.bigong.oguri.domain.PublicHoliday
 import com.bigong.oguri.domain.SavedRecommendation
 import com.bigong.oguri.dto.request.SaveRecommendationRequest
@@ -18,6 +21,7 @@ import java.time.temporal.ChronoUnit
 class SavedRecommendationService(
     private val savedRecommendationRepository: SavedRecommendationRepository,
     private val publicHolidayRepository: PublicHolidayRepository,
+    private val analytics: AnalyticsCollector,
 ) {
     /**
      * 연휴 기간 저장
@@ -25,6 +29,7 @@ class SavedRecommendationService(
     fun save(
         request: SaveRecommendationRequest,
         memberId: String,
+        context: AnalyticsActionContext = AnalyticsActionContext(),
     ) {
         validateDateRange(request.startDate, request.endDate)
         val existing =
@@ -48,6 +53,10 @@ class SavedRecommendationService(
                 totalTripCount = totalTripCount,
             )
         savedRecommendationRepository.save(entity)
+        analytics.confirm(
+            "recommendation_saved", memberId, context.sessionId, context.platform,
+            mapOf("recommendation_period_key" to AnalyticsEvents.periodKey(request.startDate, request.endDate), "leave_days" to dayOffCount.toString()),
+        )
     }
 
     /**
