@@ -6,7 +6,7 @@
 - Vite + React + React Native Web 기반 Web에서 공식 웹(`/`)과 어드민 웹(`/admin`, `#/admin`)을 함께 운영한다.
 - 어드민 웹에서 자체 분석 지표를 조회하고 장소·국가·사용자·공휴일 데이터를 관리한다.
 - 어드민은 서버 API와 Firebase Storage를 함께 사용한다.
-- 공식 사이트와 어드민은 한 React 진입점에서 경로에 따라 분기한다. 여행 초대 안내는 별도의 정적 진입점이다.
+- 공식 사이트와 어드민은 한 HTML 진입점에서 경로에 따라 분기한다. 여행 초대 안내는 별도의 정적 진입점이다.
 
 ## 현재 구조
 
@@ -16,14 +16,13 @@ web/
 │  ├─ app-ads.txt
 │  └─ assets/official/
 ├─ src/
-│  ├─ App.tsx
-│  ├─ main.tsx
+│  ├─ main.ts
 │  ├─ config/env.ts
 │  ├─ features/
 │  │  ├─ routing/pathResolver.ts
-│  │  ├─ official/
 │  │  └─ admin/
 │  │     ├─ AdminApp.tsx
+│  │     ├─ mountAdmin.tsx
 │  │     ├─ components/
 │  │     ├─ hooks/
 │  │     ├─ styles/
@@ -34,6 +33,7 @@ web/
 │  │  ├─ firebase.ts
 │  │  └─ imageProcessing.ts
 │  └─ types/admin.ts
+├─ index.html
 ├─ trip-invite/index.html
 ├─ package.json
 ├─ tsconfig.json
@@ -41,9 +41,9 @@ web/
 ```
 
 ## 라우팅
-- `web/src/App.tsx`에서 공식 웹과 어드민 웹을 분기한다.
+- `web/src/main.ts`에서 공식 웹과 어드민 웹을 분기한다.
 - `/admin`과 `/#/admin`은 로그인 후 현황을 연다. 분석 상세는 `/admin/analytics/{메뉴}`, 데이터 관리는 `/admin/manage/{메뉴}`에서 연다. 주소에서 기간과 적용한 필터를 복원한다.
-- React 진입점의 나머지 경로는 `OfficialHomePage`를 표시한다. `/trip-invite/`는 [앱 초대 안내](../web/README.md#여행-초대-링크-배포) 빌드 결과를 제공한다.
+- 공유 진입점의 나머지 경로는 `index.html`의 공식 홈을 표시한다. `/trip-invite/`는 [앱 초대 안내](../web/README.md#여행-초대-링크-배포) 빌드 결과를 제공한다.
 - Render rewrite 설정 전 직접 접근 fallback으로 `/#/admin`을 사용할 수 있다.
 
 ## 어드민 인증
