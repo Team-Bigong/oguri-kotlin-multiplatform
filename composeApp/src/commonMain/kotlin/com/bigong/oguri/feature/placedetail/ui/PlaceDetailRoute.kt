@@ -1,5 +1,7 @@
 package com.bigong.oguri.feature.placedetail.ui
 
+import androidx.compose.runtime.withFrameNanos
+import com.bigong.oguri.core.analytics.trackOguriScreen
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -55,6 +57,15 @@ fun PlaceDetailRoute(
             placeDetailViewModelProvider()
         }
     val placeDetailUiState = placeDetailViewModel.uiState.collectAsStateWithLifecycle().value
+    var recordedDetail by remember(placeId) { mutableStateOf(false) }
+    LaunchedEffect(placeId, placeDetailUiState.placeDetail != null) {
+        if (placeDetailUiState.placeDetail == null) return@LaunchedEffect
+        if (!recordedDetail) {
+            withFrameNanos { }
+            recordedDetail = true
+            trackOguriScreen("destination", mapOf(OguriAnalyticsProperty.PLACE_ID to placeId.toString()))
+        }
+    }
     val placeSavedMessage = stringResource(Res.string.snackbar_place_saved)
     val placeDeletedMessage = stringResource(Res.string.snackbar_place_deleted)
     val sharePlaceTitleTemplate = stringResource(Res.string.share_place_title)
@@ -141,7 +152,6 @@ fun PlaceDetailRoute(
             )
         },
         onShareClick = {
-            val placeDetail = placeDetailUiState.placeDetail ?: return@PlaceDetailScreen
             val payload: SharePayload = sharePayload ?: return@PlaceDetailScreen
             trackOguriEvent(
                 eventName = OguriAnalyticsEvent.SHARE_CLICKED,
@@ -149,50 +159,38 @@ fun PlaceDetailRoute(
                     mapOf(
                         OguriAnalyticsProperty.SHARE_TYPE to "place",
                         OguriAnalyticsProperty.PLACE_ID to placeId.toString(),
-                        OguriAnalyticsProperty.PLACE_CITY to placeDetail.city,
-                        OguriAnalyticsProperty.START_DATE to startDate.orEmpty(),
-                        OguriAnalyticsProperty.END_DATE to endDate.orEmpty(),
                     ),
             )
             shareContent(payload = payload)
         },
         onSaveToggleClick = placeDetailViewModel::toggleSaved,
-        onExperienceClick = { experienceTitle, destinationUrl ->
-            val placeDetail = placeDetailUiState.placeDetail
+        onExperienceClick = { experienceId, destinationUrl ->
             trackOguriEvent(
                 eventName = OguriAnalyticsEvent.PLACE_DETAIL_EXPERIENCE_CLICKED,
                 eventProperties =
                     mapOf(
                         OguriAnalyticsProperty.PLACE_ID to placeId.toString(),
-                        OguriAnalyticsProperty.PLACE_CITY to placeDetail?.city.orEmpty(),
-                        OguriAnalyticsProperty.EXPERIENCE_TITLE to experienceTitle,
-                        OguriAnalyticsProperty.AD_URL to destinationUrl,
-                    ),
+                    ) + (experienceId?.let { mapOf(OguriAnalyticsProperty.EXPERIENCE_ID to it.toString()) } ?: emptyMap()),
             )
             uriHandler.openUri(destinationUrl)
         },
         onFlightClick = { destinationUrl ->
-            val placeDetail = placeDetailUiState.placeDetail
             trackOguriEvent(
                 eventName = OguriAnalyticsEvent.PLACE_DETAIL_FLIGHT_CLICKED,
                 eventProperties =
                     mapOf(
                         OguriAnalyticsProperty.PLACE_ID to placeId.toString(),
-                        OguriAnalyticsProperty.PLACE_CITY to placeDetail?.city.orEmpty(),
-                        OguriAnalyticsProperty.FLIGHT_URL to destinationUrl,
                     ),
             )
             uriHandler.openUri(destinationUrl)
         },
         onPlaceClick = onPlaceClick,
         onPhotoClick = { imageUrls, imageIndex ->
-            val placeDetail = placeDetailUiState.placeDetail
             trackOguriEvent(
                 eventName = OguriAnalyticsEvent.PLACE_DETAIL_PHOTO_DETAIL_CLICKED,
                 eventProperties =
                     mapOf(
                         OguriAnalyticsProperty.PLACE_ID to placeId.toString(),
-                        OguriAnalyticsProperty.PLACE_CITY to placeDetail?.city.orEmpty(),
                         OguriAnalyticsProperty.PHOTO_INDEX to imageIndex.toString(),
                     ),
             )

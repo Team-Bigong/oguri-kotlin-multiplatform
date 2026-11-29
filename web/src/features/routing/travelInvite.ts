@@ -1,3 +1,4 @@
+import { appendInviteCampaign, enableWebsiteAnalytics } from "../acquisition/websiteAnalytics"
 import { travelInviteModel } from "./travelInviteModel"
 
 function renderInvitation() {
@@ -17,7 +18,7 @@ function renderInvitation() {
   })
   const openApp = document.querySelector<HTMLAnchorElement>("#open-app")
   if (openApp) {
-    if (model.appUrl) openApp.href = model.appUrl
+    if (model.appUrl) openApp.href = appendInviteCampaign(model.appUrl)
     else openApp.removeAttribute("href")
     openApp.hidden = model.appUrl === null
   }
@@ -26,4 +27,5 @@ function renderInvitation() {
 }
 
 renderInvitation()
+enableWebsiteAnalytics("invite")
 window.addEventListener("hashchange", renderInvitation)

@@ -109,10 +109,11 @@ internal class KtorTravelPlanRemoteDataSource(
         }
     }
 
-    suspend fun create(request: CreateTravelPlanRequest): TravelPlanSummaryResponse =
+    suspend fun create(request: CreateTravelPlanRequest, recommendationFlowId: String? = null): TravelPlanSummaryResponse =
         usageRequest { token, usageSession ->
             httpClient
                 .post("$BASE_URL$TRIPS_PATH") {
+                    recommendationFlowId?.let { header("X-Recommendation-Flow", it) }
                     attributes.put(RequestAccessToken, token)
                     header("X-Travel-Session", usageSession)
                     contentType(ContentType.Application.Json)

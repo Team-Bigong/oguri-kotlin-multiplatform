@@ -26,28 +26,30 @@ class DefaultTravelRecommendationUsageRepository(
     override suspend fun record(
         source: TravelRecommendationSource,
         entry: TravelRecommendationEntry,
+        flowId: String?,
+        occurredAt: String?,
     ) {
+        val request = EntryRequest(source.name, entry.name, flowId, occurredAt)
         val session = AuthTokenStore.currentSession()
         val id = travelUsageSession.current(session.version) ?: return
         if (AuthTokenStore.currentSession().version != session.version) return
         if (session.tokens == null) {
-            if (entry != TravelRecommendationEntry.LOGIN_RESUMED) send(id, source, entry, token = null)
+            if (entry != TravelRecommendationEntry.LOGIN_RESUMED) send(id, request, token = null)
         } else {
-            auth.executeForSession(session.version) { token -> send(id, source, entry, token) }
+            auth.executeForSession(session.version) { token -> send(id, request, token) }
         }
     }
 
     private suspend fun send(
         sessionId: String,
-        source: TravelRecommendationSource,
-        entry: TravelRecommendationEntry,
+        request: EntryRequest,
         token: String?,
     ) {
         httpClient.post("$BASE_URL/api/v1/travel-recommendation-entries") {
             if (token == null) attributes.put(OmitAuthentication, true) else attributes.put(RequestAccessToken, token)
             header("X-Travel-Session", sessionId)
             contentType(ContentType.Application.Json)
-            setBody(EntryRequest(source.name, entry.name))
+            setBody(request)
         }
     }
 
@@ -55,5 +57,7 @@ class DefaultTravelRecommendationUsageRepository(
     private data class EntryRequest(
         val source: String,
         val kind: String,
+        val flowId: String?,
+        val occurredAt: String?,
     )
 }

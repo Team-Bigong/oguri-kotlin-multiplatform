@@ -18,6 +18,7 @@ class AdminAuthInterceptor(
         response: HttpServletResponse,
         handler: Any,
     ): Boolean {
+        response.setHeader("Cache-Control", "no-store")
         if (request.method == HttpMethod.OPTIONS.name()) {
             return true
         }

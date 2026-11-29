@@ -28,9 +28,8 @@ jobs:
           ANDROID_RELEASE_BASE_URL: ${{ secrets.ANDROID_RELEASE_BASE_URL }}
           ANDROID_KAKAO_NATIVE_APP_KEY: ${{ secrets.ANDROID_KAKAO_NATIVE_APP_KEY }}
           ANDROID_GOOGLE_WEB_CLIENT_ID: ${{ secrets.ANDROID_GOOGLE_WEB_CLIENT_ID }}
-          ANDROID_AMPLITUDE_API_KEY: ${{ secrets.ANDROID_AMPLITUDE_API_KEY }}
         run: |
-          if [ -z "${ANDROID_DEBUG_BASE_URL}" ] || [ -z "${ANDROID_RELEASE_BASE_URL}" ] || [ -z "${ANDROID_KAKAO_NATIVE_APP_KEY}" ] || [ -z "${ANDROID_GOOGLE_WEB_CLIENT_ID}" ] || [ -z "${ANDROID_AMPLITUDE_API_KEY}" ]; then
+          if [ -z "${ANDROID_DEBUG_BASE_URL}" ] || [ -z "${ANDROID_RELEASE_BASE_URL}" ] || [ -z "${ANDROID_KAKAO_NATIVE_APP_KEY}" ] || [ -z "${ANDROID_GOOGLE_WEB_CLIENT_ID}" ]; then
             echo "Android local.properties secrets are not fully set"
             exit 1
           fi
@@ -40,7 +39,6 @@ jobs:
           release.base.url=${ANDROID_RELEASE_BASE_URL}
           kakao.key=${ANDROID_KAKAO_NATIVE_APP_KEY}
           google.web.client.id=${ANDROID_GOOGLE_WEB_CLIENT_ID}
-          amplitude.api.key=${ANDROID_AMPLITUDE_API_KEY}
           EOF
 
       - name: Inject debug google-services.json

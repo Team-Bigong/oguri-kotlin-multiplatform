@@ -50,7 +50,14 @@ class TravelPlanController(
             .ok()
             .cacheControl(
                 CacheControl.noStore(),
-            ).body(travelPlanService.create(request.resolveMemberId(), body, request.resolveTravelUsageSession()))
+            ).body(
+                travelPlanService.create(
+                    request.resolveMemberId(),
+                    body,
+                    request.resolveTravelUsageSession(),
+                    request.getHeader("X-Recommendation-Flow")?.let { runCatching { UUID.fromString(it) }.getOrNull() },
+                ),
+            )
 
     @GetMapping
     fun list(request: HttpServletRequest): ResponseEntity<List<TravelPlanSummaryResponse>> =

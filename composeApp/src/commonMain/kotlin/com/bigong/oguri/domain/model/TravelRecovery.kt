@@ -23,6 +23,7 @@ sealed interface TravelPendingSave {
     data class Create(
         override val requestId: String,
         val details: TravelPlanDetails,
+        val recommendationFlowId: String? = null,
     ) : TravelPendingSave
 
     @Serializable

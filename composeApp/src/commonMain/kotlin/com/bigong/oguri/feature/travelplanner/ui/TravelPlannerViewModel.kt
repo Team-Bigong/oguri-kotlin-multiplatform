@@ -826,9 +826,9 @@ class TravelPlannerViewModel(
         mutableState.update { it.copy(mapFocusedVisitId = null, viewportRequest = it.viewportRequest + 1) }
     }
 
-    internal fun create(details: TravelPlanDetails) {
+    internal fun create(details: TravelPlanDetails, recommendationFlowId: String? = null) {
         if (!state.value.creationReady || pendingSave != null || state.value.createdPlanId != null) return
-        submit(null, TravelPendingSave.Create(newRequestId(), details))
+        submit(null, TravelPendingSave.Create(newRequestId(), details, recommendationFlowId))
     }
 
     internal fun inspectVisit(visitId: String) {
@@ -1076,7 +1076,7 @@ class TravelPlannerViewModel(
                 mutableState.update { it.copy(pendingSaveStored = true) }
                 when (request) {
                     is TravelPendingSave.Create -> {
-                        val created = repository.create(request.requestId, request.details)
+                        val created = repository.create(request.requestId, request.details, request.recommendationFlowId)
                         if (generation != mutationGeneration) return@launch
                         mutableState.update { it.copy(createdPlanId = created.id) }
                     }

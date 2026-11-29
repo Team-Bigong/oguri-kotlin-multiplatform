@@ -27,6 +27,7 @@ dependencies {
     implementation(libs.spring.boot.starter.validation)
     implementation(libs.spring.boot.starter.actuator)
     implementation(libs.kotlin.reflect)
+    implementation("com.fasterxml.jackson.module:jackson-module-kotlin")
     implementation(libs.springdoc.openapi)
     implementation(libs.jjwt.api)
     implementation(libs.google.api.client)

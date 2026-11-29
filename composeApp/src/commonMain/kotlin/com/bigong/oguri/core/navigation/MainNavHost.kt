@@ -1,5 +1,10 @@
 package com.bigong.oguri.core.navigation
 
+import com.bigong.oguri.core.analytics.analyticsEnabled
+import com.bigong.oguri.core.analytics.trackOguriScreen
+import kotlin.time.Clock
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -8,6 +13,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
@@ -62,6 +68,7 @@ import oguri.composeapp.generated.resources.Res
 import oguri.composeapp.generated.resources.snackbar_onboarding_completed
 import org.jetbrains.compose.resources.stringResource
 
+@OptIn(ExperimentalUuidApi::class)
 @Composable
 fun MainNavHost(
     appGraph: AppGraph,
@@ -92,10 +99,11 @@ fun MainNavHost(
         },
     )
 
-    fun recordRecommendation(source: TravelRecommendationSource, entry: TravelRecommendationEntry) {
+    fun recordRecommendation(source: TravelRecommendationSource, entry: TravelRecommendationEntry, flowId: String?) {
+        val occurred = flowId?.let { Clock.System.now().toString() }
         navigationScope.launch {
             try {
-                appGraph.travelRecommendationUsage.record(source, entry)
+                appGraph.travelRecommendationUsage.record(source, entry, flowId, occurred)
             } catch (exception: CancellationException) {
                 throw exception
             } catch (_: Exception) {
@@ -115,7 +123,7 @@ fun MainNavHost(
                     creation.startDate != null && creation.endDate != null -> TravelRecommendationSource.PERIOD
                     else -> null
                 }
-            if (source != null) recordRecommendation(source, TravelRecommendationEntry.LOGIN_RESUMED)
+            if (source != null) recordRecommendation(source, TravelRecommendationEntry.LOGIN_RESUMED, creation.recommendationFlowId)
         }
     }
 
@@ -343,6 +351,7 @@ fun MainNavHost(
                 destinationId = route.destinationId,
                 recommendedStartDate = route.startDate,
                 recommendedEndDate = route.endDate,
+                recommendationFlowId = route.recommendationFlowId,
                 signedIn = travelSession.tokens != null,
                 onSignIn = navigator::navigateToTravelLogin,
                 onOpenExisting = { navigator.navigateToTravelPlan(it, fromCreation = true) },
@@ -372,6 +381,7 @@ fun MainNavHost(
                 onDayConsumed = { entry.savedStateHandle.set<Int?>(TRAVEL_DAY_REQUEST, null) },
                 onMembers = { start, end -> navigator.navigateToTravelMembers(planId, start, end) },
                 onPlanViewed = {
+                    trackOguriScreen("travel_detail")
                     homeTravelViewModel?.let {
                         if (it.state.value.resumePlan?.id != planId) it.invalidateResume()
                     }
@@ -416,6 +426,7 @@ fun MainNavHost(
         }
         composable<RouteModel.PlaceDetail> { navBackStackEntry ->
             val route = navBackStackEntry.toRoute<RouteModel.PlaceDetail>()
+            val flowId = remember(navBackStackEntry, travelSession.version) { Uuid.random().toString().takeIf { analyticsEnabled() } }
             val travelViewModel = if (travelSession.tokens != null) {
                 viewModel(key = "travel-destination-${travelSession.version}") { appGraph.travelPlannerViewModelProvider() }
             } else null
@@ -430,12 +441,12 @@ fun MainNavHost(
                 startDate = route.startDate,
                 endDate = route.endDate,
                 onCreateTravelPlan = {
-                    recordRecommendation(TravelRecommendationSource.CITY, TravelRecommendationEntry.CLICKED)
-                    navigator.navigateToCreateTravelPlan(route.placeId, route.startDate, route.endDate)
+                    recordRecommendation(TravelRecommendationSource.CITY, TravelRecommendationEntry.CLICKED, flowId)
+                    navigator.navigateToCreateTravelPlan(route.placeId, route.startDate, route.endDate, flowId)
                 },
                 matchingTravelPlans = travelState?.plans.orEmpty(),
                 onOpenTravelPlan = { navigator.navigateToTravelPlan(it) },
-                onTravelEntryVisible = { recordRecommendation(TravelRecommendationSource.CITY, TravelRecommendationEntry.EXPOSED) },
+                onTravelEntryVisible = { recordRecommendation(TravelRecommendationSource.CITY, TravelRecommendationEntry.EXPOSED, flowId) },
                 onBackClick = { navigator.popBackStack() },
                 onLoginRequired = navigator::navigateToLogin,
                 onPlaceClick = { targetPlaceId ->
@@ -463,16 +474,17 @@ fun MainNavHost(
         }
         composable<RouteModel.PeriodDetail> { navBackStackEntry ->
             val route = navBackStackEntry.toRoute<RouteModel.PeriodDetail>()
+            val flowId = remember(navBackStackEntry, travelSession.version) { Uuid.random().toString().takeIf { analyticsEnabled() } }
             PeriodDetailRoute(
                 periodDetailViewModelProvider = appGraph.periodDetailViewModelProvider,
                 snackbarHostState = snackbarHostState,
                 startDate = route.startDate,
                 endDate = route.endDate,
                 onCreateTravelPlan = {
-                    recordRecommendation(TravelRecommendationSource.PERIOD, TravelRecommendationEntry.CLICKED)
-                    navigator.navigateToCreateTravelPlan(startDate = route.startDate, endDate = route.endDate)
+                    recordRecommendation(TravelRecommendationSource.PERIOD, TravelRecommendationEntry.CLICKED, flowId)
+                    navigator.navigateToCreateTravelPlan(startDate = route.startDate, endDate = route.endDate, recommendationFlowId = flowId)
                 },
-                onTravelEntryVisible = { recordRecommendation(TravelRecommendationSource.PERIOD, TravelRecommendationEntry.EXPOSED) },
+                onTravelEntryVisible = { recordRecommendation(TravelRecommendationSource.PERIOD, TravelRecommendationEntry.EXPOSED, flowId) },
                 onBackClick = { navigator.popBackStack() },
                 onLoginRequired = navigator::navigateToLogin,
                 onPlaceClick = { placeId ->
