@@ -96,8 +96,7 @@ fun HomeRoute(
                 eventProperties =
                     mapOf(
                         OguriAnalyticsProperty.AD_INDEX to advertisementIndex.toString(),
-                        OguriAnalyticsProperty.AD_PLATFORM to advertisement.platform.name,
-                        OguriAnalyticsProperty.AD_URL to advertisement.url,
+                        OguriAnalyticsProperty.AD_PLATFORM to advertisement.platform.name.lowercase(),
                         OguriAnalyticsProperty.RANK to homeUiState.selectedRank.toString(),
                     ),
             )

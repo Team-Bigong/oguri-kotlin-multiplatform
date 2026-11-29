@@ -51,6 +51,7 @@ sealed interface RouteModel {
         val destinationId: Long? = null,
         val startDate: String? = null,
         val endDate: String? = null,
+        val recommendationFlowId: String? = null,
     ) : RouteModel
 
     @Serializable

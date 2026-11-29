@@ -1,5 +1,6 @@
 package com.bigong.oguri.feature.calendar.ui
 
+import com.bigong.oguri.core.analytics.recommendationPeriodKey
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -96,12 +97,14 @@ fun CalendarRoute(
         onSaveToggleClick = calendarViewModel::toggleSaved,
         scrollToTopTrigger = scrollToTopTrigger,
         onDetailClick = { periodId ->
+            val period = pagedPeriodCards.itemSnapshotList.items.firstOrNull { it.id == periodId }
             trackOguriEvent(
                 eventName = OguriAnalyticsEvent.CALENDAR_PERIOD_DETAIL_CLICKED,
                 eventProperties =
-                    mapOf(
-                        OguriAnalyticsProperty.PERIOD_ID to periodId.toString(),
-                    ),
+                    buildMap {
+                        put(OguriAnalyticsProperty.PERIOD_ID, periodId.toString())
+                        period?.let { put(OguriAnalyticsProperty.RECOMMENDATION_PERIOD_KEY, recommendationPeriodKey(it.startDate, it.endDate)) }
+                    },
             )
             calendarViewModel.onDetailClick(periodId)
         },

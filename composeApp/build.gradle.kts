@@ -27,7 +27,10 @@ abstract class GenerateNetworkConfigTask : DefaultTask() {
     abstract val googleWebClientId: Property<String>
 
     @get:Input
-    abstract val amplitudeApiKey: Property<String>
+    abstract val analyticsDebugEnabled: Property<Boolean>
+
+    @get:Input
+    abstract val analyticsTestRunCode: Property<String>
 
     @get:OutputFile
     abstract val outputFile: RegularFileProperty
@@ -44,7 +47,8 @@ abstract class GenerateNetworkConfigTask : DefaultTask() {
             const val RELEASE_BASE_URL: String = "${releaseBaseUrl.get()}"
             const val KAKAO_NATIVE_APP_KEY: String = "${kakaoNativeAppKey.get()}"
             const val GOOGLE_WEB_CLIENT_ID: String = "${googleWebClientId.get()}"
-            const val AMPLITUDE_API_KEY: String = "${amplitudeApiKey.get()}"
+            const val ANALYTICS_DEBUG_ENABLED: Boolean = ${analyticsDebugEnabled.get()}
+            const val ANALYTICS_TEST_RUN_CODE: String = "${analyticsTestRunCode.get()}"
             """.trimIndent(),
         )
     }
@@ -95,7 +99,7 @@ val releaseBaseUrlValue: String =
         .trimEnd('/')
 val kakaoNativeAppKeyValue: String = localProperties.getProperty("kakao.key")?.trim().orEmpty()
 val googleWebClientIdValue: String = localProperties.getProperty("google.web.client.id")?.trim().orEmpty()
-val amplitudeApiKeyValue: String = localProperties.getProperty("amplitude.api.key")?.trim().orEmpty()
+val analyticsDebugEnabledValue: Boolean = localProperties.getProperty("analytics.debug.enabled").toBoolean()
 val admobAndroidAppIdDebugValue: String = "ca-app-pub-3940256099942544~3347511713"
 val admobAndroidAppIdReleaseValue: String = "ca-app-pub-9643550840413935~4120437007"
 
@@ -113,7 +117,10 @@ val generateNetworkConfigTask =
         releaseBaseUrl.set(releaseBaseUrlValue)
         kakaoNativeAppKey.set(kakaoNativeAppKeyValue)
         googleWebClientId.set(googleWebClientIdValue)
-        amplitudeApiKey.set(amplitudeApiKeyValue)
+        analyticsDebugEnabled.set(analyticsDebugEnabledValue)
+        analyticsTestRunCode.set(localProperties.getProperty("analytics.test.run.code")?.takeIf {
+            it.matches(Regex("[a-z0-9][a-z0-9_-]{0,63}"))
+        }.orEmpty())
         outputFile.set(generatedNetworkConfigFile)
     }
 
@@ -163,8 +170,7 @@ kotlin {
             implementation(libs.firebase.analytics.ktx)
             implementation(libs.firebase.messaging)
             implementation(libs.ktor.client.okhttp)
-            implementation(libs.analytics.android)
-            implementation(libs.plugin.session.replay.android)
+            implementation(libs.play.install.referrer)
         }
         iosMain.dependencies {
             implementation(libs.ktor.client.darwin)
