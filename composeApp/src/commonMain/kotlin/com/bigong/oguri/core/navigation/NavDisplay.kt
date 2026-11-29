@@ -20,15 +20,18 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color.Companion.Transparent
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
 import com.bigong.oguri.core.ad.initializeAdMob
-import com.bigong.oguri.core.ad.preloadAppOpenAd
-import com.bigong.oguri.core.ad.showAppOpenAdIfAvailable
-import com.bigong.oguri.core.analytics.initializeOguriAnalytics
+import com.bigong.oguri.core.ad.tryShowHomeTransitionAd
+import androidx.compose.runtime.withFrameNanos
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.navigation.compose.currentBackStackEntryAsState
+import com.bigong.oguri.core.analytics.OguriEventCollector
+import com.bigong.oguri.core.analytics.analyticsCampaignFromUrl
+import com.bigong.oguri.core.analytics.trackOguriScreen
 import com.bigong.oguri.core.deeplink.TravelInviteIntent
 import com.bigong.oguri.core.deeplink.parseAppDeepLinkRoute
 import com.bigong.oguri.core.deeplink.readTravelInviteLink
@@ -91,7 +94,10 @@ fun NavDisplay(
 
     OguriTheme(darkTheme = isDarkTheme) {
         val navigator = rememberMainNavigator()
-        val currentDestination = navigator.currentDestination()
+        val currentEntry by navigator.navHostController.currentBackStackEntryAsState()
+        val currentDestination = currentEntry?.destination
+        val lifecycle = LocalLifecycleOwner.current.lifecycle
+        val lifecycleState by lifecycle.currentStateFlow.collectAsStateWithLifecycle()
         var authSessionVersion by remember { mutableIntStateOf(0) }
         val appGraph =
             remember(authSessionVersion) {
@@ -134,12 +140,7 @@ fun NavDisplay(
             appGraph.deepLinkStore.incomingUrl
                 .collectAsState()
                 .value
-        val lifecycleOwner = LocalLifecycleOwner.current
         var previousRouteText by remember { mutableStateOf<String?>(null) }
-        var hasHandledFirstForegroundStart by remember { mutableStateOf(false) }
-        var hasCompletedInitialMainTabEntry by remember { mutableStateOf(false) }
-        var hasShownAppOpenAdInCurrentForegroundSession by remember { mutableStateOf(false) }
-        var appOpenAdSession by remember { mutableIntStateOf(0) }
         var lastMainBackPressedMark by remember { mutableStateOf<TimeMark?>(null) }
         var homeTabReselectTrigger by remember { mutableIntStateOf(0) }
         var calendarTabReselectTrigger by remember { mutableIntStateOf(0) }
@@ -203,17 +204,47 @@ fun NavDisplay(
             }
             appGraph.deepLinkStore.clearConsumed(urlText = deepLinkUrl)
             if (invite != null) {
+                OguriEventCollector.entry("invite", analyticsCampaignFromUrl(deepLinkUrl))
                 TravelInviteIntent.receive(invite.token)
                 navigator.navigateToTravelInvite()
                 return@LaunchedEffect
             }
             val targetRoute = parseAppDeepLinkRoute(urlText = deepLinkUrl) ?: return@LaunchedEffect
+            analyticsCampaignFromUrl(deepLinkUrl)?.let { OguriEventCollector.entry("campaign", it) }
             navigator.navigateToRouteModel(targetRoute)
         }
-        LaunchedEffect(Unit) {
-            initializeOguriAnalytics()
-            initializeAdMob()
-            preloadAppOpenAd()
+        LaunchedEffect(Unit) { OguriEventCollector.run() }
+        LaunchedEffect(Unit) { initializeAdMob() }
+        DisposableEffect(lifecycle) {
+            val observer = LifecycleEventObserver { _, event ->
+                when (event) {
+                    Lifecycle.Event.ON_START -> OguriEventCollector.resume()
+                    Lifecycle.Event.ON_STOP -> OguriEventCollector.pause()
+                    else -> Unit
+                }
+            }
+            lifecycle.addObserver(observer)
+            onDispose {
+                lifecycle.removeObserver(observer)
+                OguriEventCollector.pause()
+            }
+        }
+        var lastScreenEntry by remember { mutableStateOf<String?>(null) }
+        LaunchedEffect(currentEntry, lifecycleState.isAtLeast(Lifecycle.State.STARTED)) {
+            val entry = currentEntry ?: return@LaunchedEffect
+            if (!lifecycleState.isAtLeast(Lifecycle.State.STARTED)) return@LaunchedEffect
+            val screen = when {
+                entry.destination.hasRoute<RouteModel.Home>() -> "home"
+                entry.destination.hasRoute<RouteModel.Calendar>() -> "calendar"
+                entry.destination.hasRoute<RouteModel.Search>() -> "search"
+                entry.destination.hasRoute<RouteModel.TravelPlans>() -> "travel_list"
+                entry.destination.hasRoute<RouteModel.MyPage>() -> "my"
+                else -> null
+            }
+            withFrameNanos { }
+            if (screen != null && lastScreenEntry != entry.id) trackOguriScreen(screen)
+            else if (lastScreenEntry == entry.id) OguriEventCollector.visible()
+            lastScreenEntry = entry.id
         }
         LaunchedEffect(currentDisplayThemeMode, isDarkTheme) {
             applyPlatformThemeMode(
@@ -221,50 +252,10 @@ fun NavDisplay(
                 shouldFollowSystemTheme = currentDisplayThemeMode == DisplayThemeMode.SYSTEM,
             )
         }
-        DisposableEffect(lifecycleOwner) {
-            val observer =
-                LifecycleEventObserver { _, event ->
-                    if (event != Lifecycle.Event.ON_START) {
-                        return@LifecycleEventObserver
-                    }
-
-                    preloadAppOpenAd()
-                    if (!hasHandledFirstForegroundStart) {
-                        hasHandledFirstForegroundStart = true
-                        return@LifecycleEventObserver
-                    }
-
-                    appOpenAdSession++
-                    hasShownAppOpenAdInCurrentForegroundSession = false
-                }
-            lifecycleOwner.lifecycle.addObserver(observer)
-            onDispose {
-                lifecycleOwner.lifecycle.removeObserver(observer)
-            }
-        }
         LaunchedEffect(currentDestination?.route) {
             val currentRouteText = currentDestination?.route
             val previousRoute = previousRouteText
-            val isMainTab = bottomNavigationDestinations.any { it.routeSerialName == routeName(currentRouteText) }
-
             if (currentRouteText != null && previousRoute != null) {
-                if (!hasCompletedInitialMainTabEntry && isMainTab) {
-                    hasCompletedInitialMainTabEntry = true
-                } else if (
-                    hasCompletedInitialMainTabEntry &&
-                    !hasShownAppOpenAdInCurrentForegroundSession &&
-                    previousRoute != currentRouteText &&
-                    routeName(previousRoute) !in appOpenAdExcludedRoutes &&
-                    routeName(currentRouteText) !in appOpenAdExcludedRoutes
-                ) {
-                    val requestedSession = appOpenAdSession
-                    showAppOpenAdIfAvailable {
-                        if (requestedSession == appOpenAdSession) {
-                            hasShownAppOpenAdInCurrentForegroundSession = true
-                        }
-                    }
-                }
-
                 if (isHomeRoute(currentRouteText) && !isHomeRoute(previousRoute)) {
                     if (homeViewModelLazy.isInitialized()) {
                         homeViewModelLazy.value.refreshRecommendPeriods()
@@ -283,9 +274,6 @@ fun NavDisplay(
                         calendarViewModelLazy.value.refreshWithPreferredLeaveDays(preferredLeaveDays)
                     }
                 }
-            }
-            if (currentRouteText != null && previousRoute == null && isMainTab) {
-                hasCompletedInitialMainTabEntry = true
             }
             previousRouteText = currentRouteText
         }
@@ -315,6 +303,14 @@ fun NavDisplay(
                 travelTabLabel = travelTabLabel,
             )
         }
+        val navigateToSelectedTab: (BottomNavigationDestination) -> Unit = { destination ->
+            if (destination.routeModel != RouteModel.Home &&
+                navigator.navHostController.currentDestination?.hasRoute<RouteModel.Home>() == true
+            ) {
+                tryShowHomeTransitionAd()
+            }
+            navigator.navigateToBottomNavigationDestination(destination)
+        }
         LaunchedEffect(floatingBottomNavigationEnabled, currentDestination?.route) {
             if (!floatingBottomNavigationEnabled) {
                 return@LaunchedEffect
@@ -330,7 +326,7 @@ fun NavDisplay(
                     onBottomNavigationReselected(destination)
                     return@collect
                 }
-                navigator.navigateToBottomNavigationDestination(destination)
+                navigateToSelectedTab(destination)
             }
         }
 
@@ -357,7 +353,7 @@ fun NavDisplay(
                                         onBottomNavigationReselected(destination)
                                         return@BottomNavigationBar
                                     }
-                                    navigator.navigateToBottomNavigationDestination(destination)
+                                    navigateToSelectedTab(destination)
                                 },
                             )
                         }
@@ -465,17 +461,6 @@ private val travelRouteNames: Set<String> =
         RouteModel.TravelOnboarding
             .serializer()
             .descriptor.serialName,
-    )
-
-private val appOpenAdExcludedRoutes: Set<String> =
-    setOf(
-        RouteModel.Splash.serializer().descriptor.serialName,
-        RouteModel.Login.serializer().descriptor.serialName,
-        RouteModel.Onboarding.serializer().descriptor.serialName,
-        RouteModel.Search.serializer().descriptor.serialName,
-        RouteModel.WebDocument.serializer().descriptor.serialName,
-        RouteModel.TravelLogin.serializer().descriptor.serialName,
-        RouteModel.TravelOnboarding.serializer().descriptor.serialName,
     )
 
 private fun routeName(routeText: String?): String? = routeText?.substringBefore('/')?.substringBefore('?')

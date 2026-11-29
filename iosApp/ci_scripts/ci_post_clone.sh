@@ -90,7 +90,6 @@ DEBUG_BASE_URL_VALUE="$(require_environment_value "OGURI_DEBUG_BASE_URL")"
 RELEASE_BASE_URL_VALUE="$(require_environment_value "OGURI_RELEASE_BASE_URL")"
 KAKAO_KEY_VALUE="$(require_environment_value "OGURI_KAKAO_KEY")"
 GOOGLE_WEB_CLIENT_ID_VALUE="$(require_environment_value "OGURI_GOOGLE_WEB_CLIENT_ID")"
-AMPLITUDE_API_KEY_VALUE="$(require_environment_value "OGURI_AMPLITUDE_API_KEY")"
 IOS_TEAM_ID_VALUE="$(require_environment_value "OGURI_IOS_TEAM_ID")"
 IOS_PRODUCT_NAME_VALUE="$(require_environment_value "OGURI_IOS_PRODUCT_NAME")"
 IOS_RELEASE_BUNDLE_IDENTIFIER_VALUE="$(require_environment_value "OGURI_IOS_RELEASE_BUNDLE_IDENTIFIER")"
@@ -108,7 +107,6 @@ debug.base.url=${DEBUG_BASE_URL_VALUE}
 release.base.url=${RELEASE_BASE_URL_VALUE}
 kakao.key=${KAKAO_KEY_VALUE}
 google.web.client.id=${GOOGLE_WEB_CLIENT_ID_VALUE}
-amplitude.api.key=${AMPLITUDE_API_KEY_VALUE}
 EOF
 
 mkdir -p "${XCODE_CONFIGURATION_DIRECTORY_PATH}"
@@ -142,7 +140,6 @@ echo "Loaded OGURI_DEBUG_BASE_URL length: ${#DEBUG_BASE_URL_VALUE}"
 echo "Loaded OGURI_RELEASE_BASE_URL length: ${#RELEASE_BASE_URL_VALUE}"
 echo "Loaded OGURI_KAKAO_KEY length: ${#KAKAO_KEY_VALUE}"
 echo "Loaded OGURI_GOOGLE_WEB_CLIENT_ID length: ${#GOOGLE_WEB_CLIENT_ID_VALUE}"
-echo "Loaded OGURI_AMPLITUDE_API_KEY length: ${#AMPLITUDE_API_KEY_VALUE}"
 echo "Loaded OGURI_IOS_TEAM_ID length: ${#IOS_TEAM_ID_VALUE}"
 echo "Loaded OGURI_IOS_PRODUCT_NAME length: ${#IOS_PRODUCT_NAME_VALUE}"
 echo "Loaded OGURI_IOS_RELEASE_BUNDLE_IDENTIFIER length: ${#IOS_RELEASE_BUNDLE_IDENTIFIER_VALUE}"

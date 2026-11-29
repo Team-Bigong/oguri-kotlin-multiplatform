@@ -26,6 +26,12 @@ interface TravelPlanRepository {
         details: TravelPlanDetails,
     ): TravelPlanSummary
 
+    suspend fun create(
+        requestId: String,
+        details: TravelPlanDetails,
+        recommendationFlowId: String?,
+    ): TravelPlanSummary = create(requestId, details)
+
     suspend fun get(planId: String): TravelPlan
 
     suspend fun getIfChanged(

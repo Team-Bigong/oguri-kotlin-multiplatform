@@ -1,12 +1,10 @@
 import React from "react"
-import { ActivityIndicator, ScrollView, Text, View } from "react-native"
+import { ActivityIndicator, Text, View } from "react-native"
 import { Country, Destination, Member, PublicHoliday } from "../../../types/admin"
-import { ActionButton } from "./ActionButton"
 import { CountriesSection } from "./CountriesSection"
 import { DestinationsSection } from "./DestinationsSection"
 import { HolidaysSection } from "./HolidaysSection"
 import { MembersSection } from "./MembersSection"
-import { TabButton } from "./TabButton"
 import { styles } from "../styles/adminStyles"
 import {
   AdminTab,
@@ -20,11 +18,7 @@ import {
 import { createInitialCountryFormState, createInitialHolidayFormState, createInitialMemberFormState, parseFlightTimeMinutes } from "../utils/adminHelpers"
 
 type AdminDashboardViewProps = {
-  isWideDesktopLayout: boolean
   activeTab: AdminTab
-  onChangeTab: (tab: AdminTab) => void
-  onReload: () => void
-  onLogout: () => void
   loading: boolean
   noticeMessage: string
   errorMessage: string
@@ -68,24 +62,20 @@ type AdminDashboardViewProps = {
     event: React.ChangeEvent<HTMLInputElement>
   ) => void
   onSubmitDestination: () => void
-  onResetDestinationForm: () => void
-  onLoadDestination: (destination: Destination) => void
-  onDeleteDestination: (destinationId: number) => void
+  onResetDestinationForm: () => Promise<void>
+  onLoadDestination: (destination: Destination) => Promise<void>
+  onDeleteDestination: (destinationId: number) => Promise<void>
   onSubmitMember: () => void
-  onDeleteMember: (memberId: string) => void
+  onDeleteMember: (memberId: string) => Promise<void>
   onSubmitHoliday: () => void
-  onDeleteHoliday: (holidayId: number) => void
+  onDeleteHoliday: (holidayId: number) => Promise<void>
   onSubmitCountry: () => void
-  onDeleteCountry: (countryId: number) => void
+  onDeleteCountry: (countryId: number) => Promise<void>
   onLoadCountry: (country: Country) => void
 }
 
 export const AdminDashboardView = ({
-  isWideDesktopLayout,
   activeTab,
-  onChangeTab,
-  onReload,
-  onLogout,
   loading,
   noticeMessage,
   errorMessage,
@@ -137,65 +127,10 @@ export const AdminDashboardView = ({
   onDeleteCountry,
   onLoadCountry
 }: AdminDashboardViewProps): React.JSX.Element => {
-  const activeTitle = activeTab === "destinations"
-    ? "장소 DB 관리"
-    : activeTab === "members"
-      ? "사용자 DB 관리"
-      : activeTab === "holidays"
-        ? "공휴일 DB 관리"
-        : "나라 DB 관리"
-
-  const totalDestinationImageCount = destinations.reduce((totalCount, destination) => {
-    return totalCount + destination.images.length
-  }, 0)
-  const totalDestinationExperienceCount = destinations.reduce((totalCount, destination) => {
-    return totalCount + destination.experiences.length
-  }, 0)
-  const dashboardSummaryItems = [
-    { label: "장소", value: destinations.length, accentColor: "#2865d8" },
-    { label: "체험", value: totalDestinationExperienceCount, accentColor: "#0f9d8f" },
-    { label: "장소 이미지", value: totalDestinationImageCount, accentColor: "#2f7b4a" },
-    { label: "사용자", value: members.length, accentColor: "#5b53d9" },
-    { label: "공휴일", value: publicHolidays.length, accentColor: "#b0671f" }
-  ]
-
   return (
-    <View style={styles.adminLayout}>
-      <View style={styles.sidebarContainer}>
-          <Text style={styles.sidebarBrandTitle}>오구리 어드민</Text>
-          <Text style={styles.sidebarBrandDescription}>운영 데이터를 한 화면에서 빠르게 관리하세요</Text>
-          <View style={styles.sidebarTabList}>
-            <TabButton label="장소 관리" selected={activeTab === "destinations"} onPress={() => onChangeTab("destinations")} />
-            <TabButton label="사용자 관리" selected={activeTab === "members"} onPress={() => onChangeTab("members")} />
-            <TabButton label="공휴일 관리" selected={activeTab === "holidays"} onPress={() => onChangeTab("holidays")} />
-            <TabButton label="나라 관리" selected={activeTab === "countries"} onPress={() => onChangeTab("countries")} />
-          </View>
-        </View>
-
-      <View style={styles.mainPanel}>
-          <View style={styles.headerContainer}>
-            <View>
-              <Text style={styles.headline}>Oguri Admin Dashboard</Text>
-              <Text style={styles.subtitle}>{activeTitle}</Text>
-            </View>
-            <View style={styles.headerActionRow}>
-              <ActionButton label="새로고침" variant="secondary" onPress={onReload} />
-              <ActionButton label="로그아웃" variant="danger" onPress={onLogout} />
-            </View>
-          </View>
-
-          <View style={styles.metricCardContainer}>
-            {dashboardSummaryItems.map((summaryItem) => (
-              <View style={styles.metricCard} key={summaryItem.label}>
-                <View style={[styles.metricCardAccent, { backgroundColor: summaryItem.accentColor }]} />
-                <Text style={styles.metricCardLabel}>{summaryItem.label}</Text>
-                <Text style={styles.metricCardValue}>{summaryItem.value}</Text>
-              </View>
-            ))}
-          </View>
-
-          {noticeMessage.length > 0 && <Text style={styles.noticeText}>{noticeMessage}</Text>}
-          {errorMessage.length > 0 && <Text style={styles.errorText}>{errorMessage}</Text>}
+    <View style={styles.mainPanel}>
+          {noticeMessage.length > 0 && <Text accessibilityLiveRegion="polite" style={styles.noticeText}>{noticeMessage}</Text>}
+          {errorMessage.length > 0 && <Text accessibilityRole="alert" style={styles.errorText}>{errorMessage}</Text>}
           {isUploadingImages && (
             <View style={styles.uploadStatusCard}>
               <ActivityIndicator color="#2a6bd8" />
@@ -209,14 +144,15 @@ export const AdminDashboardView = ({
           )}
 
           {loading ? (
-            <View style={styles.loadingContainer}>
+            <View style={styles.loadingContainer} accessibilityRole="progressbar" accessibilityLabel="불러오는 중">
               <ActivityIndicator color="#2a6bd8" />
             </View>
           ) : (
-            <ScrollView style={styles.contentContainer} contentContainerStyle={styles.contentInnerContainer}>
+            <View style={styles.contentInnerContainer}>
               {activeTab === "destinations" && (
                 <DestinationsSection
-                  isWideDesktopLayout={isWideDesktopLayout}
+                  totalCount={destinations.length}
+                  selectedItem={destinations.find(item => item.id === destinationFormState.selectedId)}
                   countries={countries}
                   storageCountryOptions={storageCountryOptions}
                   selectedStorageCountryOption={selectedStorageCountryOption}
@@ -243,7 +179,8 @@ export const AdminDashboardView = ({
 
               {activeTab === "members" && (
                 <MembersSection
-                  isWideDesktopLayout={isWideDesktopLayout}
+                  totalCount={members.length}
+                  selectedItem={members.find(item => item.id === memberFormState.selectedId)}
                   memberFormState={memberFormState}
                   setMemberFormState={setMemberFormState}
                   filteredMembers={filteredMembers}
@@ -257,7 +194,8 @@ export const AdminDashboardView = ({
 
               {activeTab === "holidays" && (
                 <HolidaysSection
-                  isWideDesktopLayout={isWideDesktopLayout}
+                  totalCount={publicHolidays.length}
+                  selectedItem={publicHolidays.find(item => item.id === holidayFormState.selectedId)}
                   holidayFormState={holidayFormState}
                   setHolidayFormState={setHolidayFormState}
                   filteredPublicHolidays={filteredPublicHolidays}
@@ -271,7 +209,8 @@ export const AdminDashboardView = ({
 
               {activeTab === "countries" && (
                 <CountriesSection
-                  isWideDesktopLayout={isWideDesktopLayout}
+                  totalCount={countries.length}
+                  selectedItem={countries.find(item => item.id === countryFormState.selectedId)}
                   countryFormState={countryFormState}
                   setCountryFormState={setCountryFormState}
                   filteredCountries={filteredCountries}
@@ -283,9 +222,8 @@ export const AdminDashboardView = ({
                   onResetCountryForm={() => setCountryFormState(createInitialCountryFormState())}
                 />
               )}
-            </ScrollView>
+            </View>
           )}
-      </View>
     </View>
   )
 }

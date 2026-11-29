@@ -3,6 +3,7 @@ package com.bigong.oguri.repository
 import com.bigong.oguri.domain.TravelPlan
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
+import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.util.UUID
 
@@ -53,11 +54,34 @@ class TravelUsageRepository(
             .update()
     }
 
+    fun recordRecommendationFlowStep(
+        flowId: UUID,
+        source: TravelRecommendationSource,
+        kind: TravelRecommendationEntryKind,
+        time: OffsetDateTime,
+        memberId: String?,
+    ) {
+        jdbc.sql(
+            """
+            INSERT INTO analytics_recommendation_flow_steps (flow_id, source, kind, occurred_at, member_id)
+            SELECT :flow, :source, :kind, :time, :member
+            WHERE CAST(:member AS text) IS NULL OR EXISTS (SELECT 1 FROM members WHERE id = :member FOR KEY SHARE)
+            ON CONFLICT DO NOTHING
+            """,
+        ).param("flow", flowId)
+            .param("source", source.name)
+            .param("kind", kind.name)
+            .param("time", time)
+            .param("member", memberId, java.sql.Types.VARCHAR)
+            .update()
+    }
+
     fun start(
         plan: TravelPlan,
         memberId: String,
         entry: TravelUsageEntry,
         sessionId: UUID? = null,
+        recommendationFlowId: UUID? = null,
     ) {
         val planKey =
             jdbc
@@ -78,11 +102,11 @@ class TravelUsageRepository(
                 """
                 INSERT INTO travel_usage_cohorts
                     (id, plan_key, travel_plan_id, member_id, entry_kind, entry_source,
-                     days_until_start, initial_end_at, start_session_id, recommendation_source)
+                     days_until_start, initial_end_at, start_session_id, recommendation_source, recommendation_flow_id)
                 VALUES (:id, :key, :plan, :member, :entry, :source,
                     CASE WHEN :entry = 'EXISTING' THEN NULL
                          ELSE CAST(:start AS date) - CAST(statement_timestamp() AT TIME ZONE :zone AS date) END,
-                    :end, :session, :recommendationSource)
+                    :end, :session, :recommendationSource, :flow)
                 ON CONFLICT (plan_key, member_id) DO NOTHING
                 """,
             ).param("id", UUID.randomUUID())
@@ -93,6 +117,7 @@ class TravelUsageRepository(
             .param("source", if (recommendationSource == null) "DIRECT" else "RECOMMENDATION")
             .param("recommendationSource", recommendationSource?.name, java.sql.Types.VARCHAR)
             .param("session", sessionId, java.sql.Types.OTHER)
+            .param("flow", recommendationFlowId.takeIf { entry == TravelUsageEntry.CREATED && recommendationSource != null }, java.sql.Types.OTHER)
             .param("start", plan.startDate)
             .param("zone", plan.timeZone)
             .param(

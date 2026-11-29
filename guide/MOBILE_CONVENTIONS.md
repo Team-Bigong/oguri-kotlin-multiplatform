@@ -52,7 +52,7 @@
 - 연차 입력 검증은 `ValidateOnboardingLeaveDaysUseCase`로 관리한다.
 - 남은 연차는 `1..40`, 선호 연차는 `1..남은 연차` 범위를 강제한다.
 - 건너뛰기 기본값은 남은 연차 `17`, 선호 연차 `2`이다.
-- 연차 입력 확정은 타이핑 즉시가 아니라 `IME 완료` 또는 `포커스 이탈` 시점에 수행한다.
+- 남은 연차와 선호 연차 입력란은 빈 값으로 시작하며, 각각 `15`와 `2`를 힌트로 표시한다. 유효한 남은 연차를 입력하면 선호 연차 입력란이 나타난다. 두 값이 유효하면 키보드의 완료나 포커스 이동 없이 완료 버튼을 표시한다.
 
 ## DI
 - DI는 Metro를 사용한다.
@@ -96,15 +96,15 @@
 - Home은 추천 기간의 `advertisements`를 `AdvertisementCard` 목록으로 표시한다.
 - Place Detail은 항공권 `flightUrl`을 Skyscanner `AdvertisementCard`로 표시한다.
 - AdMob은 플랫폼별 actual bridge에서 관리한다. Android는 Google Mobile Ads SDK를 직접 사용하고, iOS는 native host가 처리할 수 있도록 notification bridge를 사용한다.
-- App Open 광고는 앱 진입 후 메인 탭 진입이 완료된 뒤 화면 전환 시 foreground session당 최대 1회 노출한다.
+- 홈에서 다른 메인 탭으로 이동하거나 여행지·기간 상세를 열 때 앱 오프닝 광고를 프로세스당 최대 한 번 시도한다. 첫 전환에 광고가 준비되지 않았으면 바로 이동한다. 백그라운드 복귀와 딥링크에는 광고를 띄우지 않는다.
+- 앱 오프닝 광고는 디버그 빌드에서 Google 테스트 광고 단위를, 릴리즈 빌드에서 각 플랫폼에 등록된 오구리의 앱 오프닝 광고 단위를 사용한다.
 - Calendar는 추천 카드 index `3` 뒤에 첫 inline banner를 노출하고 이후 12개 카드 간격으로 노출한다.
 - Photo Detail은 하단 AdMob banner를 노출한다.
 - 마이페이지와 여행 탭은 하단 AdMob 배너를 사용한다. 여행 탭은 비회원 안내 또는 목록 조회에 성공한 화면에서 배너를 표시한다.
-- Splash, Login, Onboarding, Search, WebDocument, TravelLogin, TravelOnboarding은 App Open 광고의 화면 전환 조건에서 제외한다. 여행 탭·상세·초대는 공통 전환 조건을 적용한다.
 
 ## 분석/공유
-- Analytics는 `core.analytics` expect/actual bridge를 사용하고, `amplitude.api.key`가 비어 있으면 초기화하지 않는다.
-- Android와 iOS의 Debug 구성은 Amplitude를 초기화하지 않는다. 배포 구성은 자동 수집 없이 명시적으로 기록한 이벤트를 보낸다. Android 초기화 코드는 Session Replay 플러그인을 등록하지 않는다.
+- `core.analytics`의 공통 수집기가 화면·사용자 조작 이벤트를 오구리 서버에 배치로 보낸다. 이벤트에 검색어·광고 URL·초대 토큰을 넣지 않는다.
+- 배포 구성은 `release.base.url`을 사용한다. 디버그 빌드는 기본적으로 전송하지 않으며, 검증 서버를 `debug.base.url`로 지정하고 `analytics.debug.enabled=true`를 설정했을 때만 전송한다. 검증 실행 코드는 `analytics.test.run.code`로 함께 지정한다.
 - iOS는 Swift 호스트에 초기화·이벤트 요청을 전달한다. 여행 생성·편집·재사용 지표는 [서버의 별도 집계](../plan/TRAVEL_PLANNER_METRICS.md)를 사용한다.
 - 사용자 행동 event name/property는 `core.analytics.OguriAnalyticsEvent.kt`에 둔다.
 - 공유는 `core.platform.ShareProvider`를 통해 처리한다.

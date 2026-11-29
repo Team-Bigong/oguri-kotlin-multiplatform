@@ -1,6 +1,5 @@
 [versions]
 agp = "8.11.2"
-analyticsAndroid = "1.26.4"
 android-compileSdk = "36"
 android-minSdk = "24"
 android-targetSdk = "36"
@@ -18,7 +17,6 @@ kotlin = "2.3.0"
 ktor = "3.3.3"
 logback = "1.5.24"
 material3 = "1.10.0-alpha05"
-pluginSessionReplayAndroid = "0.24.2"
 springBoot = "3.4.3"
 dependencyManagement = "1.1.7"
 ktlint = "12.1.2"
@@ -47,10 +45,12 @@ firebase-messaging = "24.1.2"
 
 googleMapsAndroid = "20.0.0"
 
+playInstallReferrer = "2.2"
+
 [libraries]
+play-install-referrer = { module = "com.android.installreferrer:installreferrer", version.ref = "playInstallReferrer" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "kotlinx-coroutines" }
 play-services-maps = { module = "com.google.android.gms:play-services-maps", version.ref = "googleMapsAndroid" }
-analytics-android = { module = "com.amplitude:analytics-android", version.ref = "analyticsAndroid" }
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
 kotlin-testJunit = { module = "org.jetbrains.kotlin:kotlin-test-junit", version.ref = "kotlin" }
 kotlin-reflect = { module = "org.jetbrains.kotlin:kotlin-reflect", version.ref = "kotlin" }
@@ -95,7 +95,6 @@ firebase-crashlytics-ktx = { module = "com.google.firebase:firebase-crashlytics-
 firebase-messaging = { module = "com.google.firebase:firebase-messaging", version.ref = "firebase-messaging" }
 firebase-analytics-ktx = { module = "com.google.firebase:firebase-analytics-ktx", version.ref = "firebase-analytics-ktx" }
 logback = { module = "ch.qos.logback:logback-classic", version.ref = "logback" }
-plugin-session-replay-android = { module = "com.amplitude:plugin-session-replay-android", version.ref = "pluginSessionReplayAndroid" }
 spring-boot-starter-web = { module = "org.springframework.boot:spring-boot-starter-web", version.ref = "springBoot" }
 spring-boot-starter-data-jpa = { module = "org.springframework.boot:spring-boot-starter-data-jpa", version.ref = "springBoot" }
 spring-boot-starter-validation = { module = "org.springframework.boot:spring-boot-starter-validation", version.ref = "springBoot" }

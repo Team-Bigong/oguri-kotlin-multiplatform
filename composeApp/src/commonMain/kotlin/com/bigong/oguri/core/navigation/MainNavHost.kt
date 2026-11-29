@@ -1,5 +1,10 @@
 package com.bigong.oguri.core.navigation
 
+import com.bigong.oguri.core.analytics.analyticsEnabled
+import com.bigong.oguri.core.analytics.trackOguriScreen
+import kotlin.time.Clock
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -7,23 +12,27 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
+import com.bigong.oguri.core.ad.tryShowHomeTransitionAd
 import com.bigong.oguri.core.deeplink.TravelInviteIntent
 import com.bigong.oguri.core.di.AppGraph
 import com.bigong.oguri.core.network.AuthTokenStore
 import com.bigong.oguri.core.platform.PlatformBackGestureContainer
 import com.bigong.oguri.core.platform.PlatformBackHandler
+import com.bigong.oguri.core.ui.component.OguriSnackBarType
+import com.bigong.oguri.core.ui.component.showOguriSnackbar
 import com.bigong.oguri.domain.model.DisplayThemeMode
 import com.bigong.oguri.domain.model.TravelDates
 import com.bigong.oguri.domain.repository.TravelRecommendationEntry
@@ -43,19 +52,23 @@ import com.bigong.oguri.feature.placedetail.ui.PlaceDetailRoute
 import com.bigong.oguri.feature.search.ui.SearchRoute
 import com.bigong.oguri.feature.splash.ui.SplashRoute
 import com.bigong.oguri.feature.travelplanner.ui.CreateTravelPlanRoute
+import com.bigong.oguri.feature.travelplanner.ui.TravelHomeGuide
 import com.bigong.oguri.feature.travelplanner.ui.TravelInviteRoute
 import com.bigong.oguri.feature.travelplanner.ui.TravelMembersRoute
 import com.bigong.oguri.feature.travelplanner.ui.TravelPlanRoute
-import com.bigong.oguri.feature.travelplanner.ui.TravelPlansRoute
 import com.bigong.oguri.feature.travelplanner.ui.TravelPlannerViewModel
+import com.bigong.oguri.feature.travelplanner.ui.TravelPlansRoute
 import com.bigong.oguri.feature.travelplanner.ui.TravelResumeEntry
-import com.bigong.oguri.feature.travelplanner.ui.TravelHomeGuide
 import com.bigong.oguri.feature.travelplanner.ui.component.TravelSignInRequired
 import com.bigong.oguri.feature.webdocument.ui.WebDocumentRoute
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
+import oguri.composeapp.generated.resources.Res
+import oguri.composeapp.generated.resources.snackbar_onboarding_completed
+import org.jetbrains.compose.resources.stringResource
 
+@OptIn(ExperimentalUuidApi::class)
 @Composable
 fun MainNavHost(
     appGraph: AppGraph,
@@ -76,6 +89,7 @@ fun MainNavHost(
     onDisplayThemeModeChange: (DisplayThemeMode) -> Unit,
 ) {
     val navigationScope = rememberCoroutineScope()
+    val onboardingCompletedMessage by rememberUpdatedState(stringResource(Res.string.snackbar_onboarding_completed))
     val travelSession by AuthTokenStore.sessions.collectAsStateWithLifecycle()
     val homeTravelViewModel by rememberUpdatedState(
         if (travelSession.tokens != null) {
@@ -85,10 +99,11 @@ fun MainNavHost(
         },
     )
 
-    fun recordRecommendation(source: TravelRecommendationSource, entry: TravelRecommendationEntry) {
+    fun recordRecommendation(source: TravelRecommendationSource, entry: TravelRecommendationEntry, flowId: String?) {
+        val occurred = flowId?.let { Clock.System.now().toString() }
         navigationScope.launch {
             try {
-                appGraph.travelRecommendationUsage.record(source, entry)
+                appGraph.travelRecommendationUsage.record(source, entry, flowId, occurred)
             } catch (exception: CancellationException) {
                 throw exception
             } catch (_: Exception) {
@@ -108,7 +123,16 @@ fun MainNavHost(
                     creation.startDate != null && creation.endDate != null -> TravelRecommendationSource.PERIOD
                     else -> null
                 }
-            if (source != null) recordRecommendation(source, TravelRecommendationEntry.LOGIN_RESUMED)
+            if (source != null) recordRecommendation(source, TravelRecommendationEntry.LOGIN_RESUMED, creation.recommendationFlowId)
+        }
+    }
+
+    fun showOnboardingCompletion() {
+        navigationScope.launch {
+            snackbarHostState.showOguriSnackbar(
+                message = onboardingCompletedMessage,
+                type = OguriSnackBarType.SUCCESS,
+            )
         }
     }
 
@@ -150,7 +174,10 @@ fun MainNavHost(
                 onboardingViewModelProvider = appGraph.onboardingViewModelProvider,
                 snackbarHostState = snackbarHostState,
                 onBackClick = navigator::navigateToLogin,
-                onHomeClick = navigator::navigateToHomeFromOnboarding,
+                onCompleted = {
+                    navigator.navigateToHomeFromOnboarding()
+                    showOnboardingCompletion()
+                },
                 onOpenWebDocument = navigator::navigateToWebDocument,
             )
         }
@@ -181,8 +208,9 @@ fun MainNavHost(
                     onboardingViewModelProvider = appGraph.onboardingViewModelProvider,
                     snackbarHostState = snackbarHostState,
                     onBackClick = cancel,
-                    onHomeClick = {
+                    onCompleted = {
                         finishTravelAuthentication()
+                        showOnboardingCompletion()
                     },
                     onOpenWebDocument = navigator::navigateToWebDocument,
                 )
@@ -199,13 +227,20 @@ fun MainNavHost(
                 homeViewModel = homeViewModelProvider(),
                 snackbarHostState = snackbarHostState,
                 scrollToTopTrigger = homeTabReselectTrigger,
-                onPlaceClick = navigator::navigateToPlaceDetail,
-                onPeriodClick = navigator::navigateToPeriodDetail,
+                onPlaceClick = { placeId, startDate, endDate ->
+                    tryShowHomeTransitionAd()
+                    navigator.navigateToPlaceDetail(placeId, startDate, endDate)
+                },
+                onPeriodClick = { startDate, endDate ->
+                    tryShowHomeTransitionAd()
+                    navigator.navigateToPeriodDetail(startDate, endDate)
+                },
                 onMoveToCalendarClick = {
                     val calendarDestination =
                         bottomNavigationDestinations.first { destination ->
                             destination.routeModel == RouteModel.Calendar
                         }
+                    tryShowHomeTransitionAd()
                     navigator.navigateToBottomNavigationDestination(calendarDestination)
                 },
                 onSearchClick = navigator::navigateToSearch,
@@ -316,6 +351,7 @@ fun MainNavHost(
                 destinationId = route.destinationId,
                 recommendedStartDate = route.startDate,
                 recommendedEndDate = route.endDate,
+                recommendationFlowId = route.recommendationFlowId,
                 signedIn = travelSession.tokens != null,
                 onSignIn = navigator::navigateToTravelLogin,
                 onOpenExisting = { navigator.navigateToTravelPlan(it, fromCreation = true) },
@@ -345,6 +381,7 @@ fun MainNavHost(
                 onDayConsumed = { entry.savedStateHandle.set<Int?>(TRAVEL_DAY_REQUEST, null) },
                 onMembers = { start, end -> navigator.navigateToTravelMembers(planId, start, end) },
                 onPlanViewed = {
+                    trackOguriScreen("travel_detail")
                     homeTravelViewModel?.let {
                         if (it.state.value.resumePlan?.id != planId) it.invalidateResume()
                     }
@@ -389,6 +426,7 @@ fun MainNavHost(
         }
         composable<RouteModel.PlaceDetail> { navBackStackEntry ->
             val route = navBackStackEntry.toRoute<RouteModel.PlaceDetail>()
+            val flowId = remember(navBackStackEntry, travelSession.version) { Uuid.random().toString().takeIf { analyticsEnabled() } }
             val travelViewModel = if (travelSession.tokens != null) {
                 viewModel(key = "travel-destination-${travelSession.version}") { appGraph.travelPlannerViewModelProvider() }
             } else null
@@ -403,12 +441,12 @@ fun MainNavHost(
                 startDate = route.startDate,
                 endDate = route.endDate,
                 onCreateTravelPlan = {
-                    recordRecommendation(TravelRecommendationSource.CITY, TravelRecommendationEntry.CLICKED)
-                    navigator.navigateToCreateTravelPlan(route.placeId, route.startDate, route.endDate)
+                    recordRecommendation(TravelRecommendationSource.CITY, TravelRecommendationEntry.CLICKED, flowId)
+                    navigator.navigateToCreateTravelPlan(route.placeId, route.startDate, route.endDate, flowId)
                 },
                 matchingTravelPlans = travelState?.plans.orEmpty(),
                 onOpenTravelPlan = { navigator.navigateToTravelPlan(it) },
-                onTravelEntryVisible = { recordRecommendation(TravelRecommendationSource.CITY, TravelRecommendationEntry.EXPOSED) },
+                onTravelEntryVisible = { recordRecommendation(TravelRecommendationSource.CITY, TravelRecommendationEntry.EXPOSED, flowId) },
                 onBackClick = { navigator.popBackStack() },
                 onLoginRequired = navigator::navigateToLogin,
                 onPlaceClick = { targetPlaceId ->
@@ -436,16 +474,17 @@ fun MainNavHost(
         }
         composable<RouteModel.PeriodDetail> { navBackStackEntry ->
             val route = navBackStackEntry.toRoute<RouteModel.PeriodDetail>()
+            val flowId = remember(navBackStackEntry, travelSession.version) { Uuid.random().toString().takeIf { analyticsEnabled() } }
             PeriodDetailRoute(
                 periodDetailViewModelProvider = appGraph.periodDetailViewModelProvider,
                 snackbarHostState = snackbarHostState,
                 startDate = route.startDate,
                 endDate = route.endDate,
                 onCreateTravelPlan = {
-                    recordRecommendation(TravelRecommendationSource.PERIOD, TravelRecommendationEntry.CLICKED)
-                    navigator.navigateToCreateTravelPlan(startDate = route.startDate, endDate = route.endDate)
+                    recordRecommendation(TravelRecommendationSource.PERIOD, TravelRecommendationEntry.CLICKED, flowId)
+                    navigator.navigateToCreateTravelPlan(startDate = route.startDate, endDate = route.endDate, recommendationFlowId = flowId)
                 },
-                onTravelEntryVisible = { recordRecommendation(TravelRecommendationSource.PERIOD, TravelRecommendationEntry.EXPOSED) },
+                onTravelEntryVisible = { recordRecommendation(TravelRecommendationSource.PERIOD, TravelRecommendationEntry.EXPOSED, flowId) },
                 onBackClick = { navigator.popBackStack() },
                 onLoginRequired = navigator::navigateToLogin,
                 onPlaceClick = { placeId ->
