@@ -85,6 +85,7 @@ class AdminAnalyticsDashboards(
     private val events: EventAnalyticsQueries,
     private val travel: TravelAnalyticsQueries,
     private val acquisition: AnalyticsAcquisition,
+    private val dictionary: AnalyticsDictionary,
 ) {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ, timeout = 15)
     fun show(page: String, filters: AnalyticsFilters): AnalyticsDashboard {
@@ -129,7 +130,7 @@ class AdminAnalyticsDashboards(
                 metrics = it.metrics
                 it.sections
             }
-            "collection" -> events.collection(window)
+            "collection" -> events.collection(window) + dictionary.section()
             else -> throw ResponseStatusException(HttpStatus.NOT_FOUND)
         }
         return AnalyticsDashboard(window, metrics, sections, eventDefinitions = AnalyticsEvents.definitions.values.toList().takeIf { page == "events" },
@@ -180,7 +181,7 @@ class SavedAnalyticsDefinitions(private val database: AdminAnalyticsQueries, pri
             invalidAnalyticsRequest("분석 조건이 올바르지 않습니다.")
         }
         val params = mapOf("id" to (id ?: UUID.randomUUID()), "kind" to kind, "title" to title, "definition" to normalized.toString(),
-            "version" to DEFINITION_VERSION, "pinned" to (kind == "REPORT" && request.pinned), "recent" to request.recentDays)
+            "version" to AnalyticsDictionary.DEFINITION_VERSION, "pinned" to (kind == "REPORT" && request.pinned), "recent" to request.recentDays)
         val sql = if (id == null) {
             """INSERT INTO analytics_definitions (id, kind, title, definition, definition_version, pinned, recent_days)
                 VALUES (:id, :kind, :title, CAST(:definition AS jsonb), :version, :pinned, :recent) RETURNING *"""
@@ -199,6 +200,5 @@ class SavedAnalyticsDefinitions(private val database: AdminAnalyticsQueries, pri
 
     private companion object {
         private const val MAX_DEFINITION_LENGTH: Int = 16_384
-        private const val DEFINITION_VERSION: Int = 1
     }
 }

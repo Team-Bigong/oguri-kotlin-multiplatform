@@ -38,7 +38,8 @@ class AdminAnalyticsQueries(private val database: NamedParameterJdbcTemplate) {
     fun active(
         window: AnalyticsWindow, filters: AnalyticsFilters, coverage: AnalyticsCoverage,
     ): Pair<List<AnalyticsMetric>, AnalyticsSection> {
-        val complete = coverage.startDate?.let { !window.from.isBefore(it) } == true
+        val status = window.coverageStatus(coverage.startDate)
+        val complete = status == null
         val params = windowParameters(window) + eventFilters(filters) + ("lookback" to (filters.activityWindow - 1))
         val totals = query(
             """
@@ -61,8 +62,8 @@ class AdminAnalyticsQueries(private val database: NamedParameterJdbcTemplate) {
             """.trimIndent(), params,
         )
         return listOf(
-            countMetric("active-members", "활성 회원", totals.count("members").takeIf { complete }, "명", "/admin/analytics/users"),
-            countMetric("active-installations", "비회원 활성 설치", totals.count("installations").takeIf { complete }, "설치"),
+            countMetric("active-members", "활성 회원", totals.count("members").takeIf { complete }, "명", "/admin/analytics/users").copy(status = status),
+            countMetric("active-installations", "비회원 활성 설치", totals.count("installations").takeIf { complete }, "설치").copy(status = status),
         ) to AnalyticsSection(
             "activity", "활성 추이",
             listOf(AnalyticsColumn("날짜"), AnalyticsColumn("활성 회원", "명"), AnalyticsColumn("비회원 활성 설치", "설치")),
@@ -95,11 +96,12 @@ class AdminAnalyticsQueries(private val database: NamedParameterJdbcTemplate) {
         ).single()
         val registrations = totals.count("registrations")
         val observed = totals.count("observed")
-        val available = coverage.startDate?.let { !window.from.isBefore(it) } == true
+        val status = window.coverageStatus(coverage.startDate)
+        val available = status == null
         return listOf(
-            countMetric("registrations", "신규 가입", registrations.takeIf { available }, "명", "/admin/analytics/users"),
+            countMetric("registrations", "신규 가입", registrations.takeIf { available }, "명", "/admin/analytics/users").copy(status = status),
             rateMetric("onboarding", "7일 온보딩 완료율", totals.count("completed"), observed, registrations - observed)
-                .let { if (available) it else it.copy(value = null, status = "uncollected", numerator = null, denominator = null, pending = null) },
+                .let { if (available) it else it.copy(value = null, status = status, numerator = null, denominator = null, pending = null) },
         )
     }
 

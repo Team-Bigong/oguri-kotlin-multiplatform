@@ -23,7 +23,7 @@ class AnalyticsCollector(
     @param:Value("\${analytics.collection.enabled:true}") private val enabled: Boolean,
 ) {
     @Transactional
-    fun collect(events: List<AppAnalyticsEvent>, memberId: String?, testCode: String? = null): List<AnalyticsReceipt> {
+    fun collect(events: List<AppAnalyticsEvent?>, memberId: String?, testCode: String? = null): List<AnalyticsReceipt> {
         ensureEnabled()
         if (events.size !in 1..MAX_BATCH_SIZE) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "이벤트는 한 번에 1~50건까지 전송할 수 있습니다.")
@@ -38,7 +38,7 @@ class AnalyticsCollector(
                 String::class.java,
             ).isNotEmpty())
         val receipts = events.map { event ->
-            AnalyticsReceipt(event.eventId, if (activeMember) receiveApp(event, memberId, now, testCode) else "rejected")
+            AnalyticsReceipt(event?.eventId, if (activeMember && event != null) receiveApp(event, memberId, now, testCode) else "rejected")
         }
         if (testCode == null) recordReception(receipts.map(AnalyticsReceipt::status))
         return receipts

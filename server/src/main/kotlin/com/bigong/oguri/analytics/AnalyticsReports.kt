@@ -97,6 +97,12 @@ data class AnalyticsDashboard(
 
 internal fun invalidAnalyticsRequest(message: String): Nothing = throw ResponseStatusException(HttpStatus.BAD_REQUEST, message)
 
+internal fun AnalyticsWindow.coverageStatus(start: LocalDate?): String? = when {
+    start == null || to < start -> "uncollected"
+    from < start -> "partial"
+    else -> null
+}
+
 internal fun countMetric(key: String, label: String, value: Long?, unit: String = "건", link: String? = null): AnalyticsMetric =
     AnalyticsMetric(key, label, value, unit, status = if (value == null) "uncollected" else null, link = link)
 

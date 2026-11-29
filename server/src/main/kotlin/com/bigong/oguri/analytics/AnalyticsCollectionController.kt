@@ -24,7 +24,7 @@ class AnalyticsCollectionController(
     @PostMapping("/events", consumes = ["application/json"])
     fun events(request: HttpServletRequest): List<AnalyticsReceipt> =
         collector.collect(
-            read(request, object : TypeReference<List<AppAnalyticsEvent>>() {}),
+            read(request, object : TypeReference<List<AppAnalyticsEvent?>>() {}),
             request.resolveMemberId().takeUnless { it == AuthContext.GUEST_MEMBER_ID },
             request.getHeader("X-Analytics-Test-Run"),
         )

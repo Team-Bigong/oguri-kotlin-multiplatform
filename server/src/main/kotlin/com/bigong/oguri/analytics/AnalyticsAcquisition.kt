@@ -157,7 +157,8 @@ class AnalyticsAcquisition(private val database: AdminAnalyticsQueries) {
             }
             else -> invalidAnalyticsRequest("유입 화면을 선택해 주세요.")
         }
-        if (tab == "sessions") return listOf(section)
+        val timeline = timeline(section, window)
+        if (tab == "sessions") return listOfNotNull(timeline, section)
         val storeRows = database.query(
             """
             SELECT r.store, r.report_date, c.source, c.medium, c.code, c.name, r.first_downloads
@@ -175,7 +176,31 @@ class AnalyticsAcquisition(private val database: AdminAnalyticsQueries) {
                 if (row["store"] == "APPSTORE") "App Store Connect" else "Google Play", row["name"], row["first_downloads"])) },
             "스토어 보고 날짜", "스토어 집계가 없는 날짜는 데이터 미제공으로 봅니다.",
         )
-        return listOf(section, storeSection)
+        return listOfNotNull(timeline, section, storeSection)
+    }
+
+    private fun timeline(section: AnalyticsSection, window: AnalyticsWindow): AnalyticsSection? {
+        // The detailed result is deliberately bounded. Avoid a partial total when it fills the bound.
+        if (section.rows.size >= 2_000) return null
+        val shape = when (section.key) {
+            "installations" -> listOf(5)
+            "acquisition-sessions" -> listOf(4, 5)
+            else -> listOf(5, 6)
+        }
+        val byDay = section.rows.groupBy { it.cells.first().toString() }
+        val receivedFrom = section.coverage?.startDate
+        val rows = generateSequence(window.from) { it.plusDays(1) }.takeWhile { it <= window.to }.map { day ->
+            val aggregates = if (receivedFrom == null || day < receivedFrom) {
+                shape.map { null }
+            } else {
+                shape.map { index -> byDay[day.toString()].orEmpty().sumOf { (it.cells[index] as? Number)?.toLong() ?: 0L } }
+            }
+            AnalyticsRow(listOf(day) + aggregates, if (aggregates.all { it == null }) "uncollected" else null)
+        }.toList()
+        return AnalyticsSection(
+            section.key + "-trend", section.title + " 추이", listOf(AnalyticsColumn("날짜")) + shape.map(section.columns::get),
+            rows, section.source, chart = true, coverage = section.coverage,
+        )
     }
 
     private fun validateStoreUrl(url: String?, host: String) {

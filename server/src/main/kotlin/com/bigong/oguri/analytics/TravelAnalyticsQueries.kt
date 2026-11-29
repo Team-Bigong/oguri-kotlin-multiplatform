@@ -49,14 +49,15 @@ class TravelAnalyticsQueries(private val database: AdminAnalyticsQueries) {
         val totals = rows.first()
         val coverage = database.query("SELECT CAST(min(started_at) AT TIME ZONE 'Asia/Seoul' AS date) AS dates FROM travel_usage_cohorts")
             .single()["dates"]?.let { (it as java.sql.Date).toLocalDate() }
-        val available = coverage?.let { !window.from.isBefore(it) } == true
+        val status = window.coverageStatus(coverage)
+        val available = status == null
         val created = totals.count("created")
         val matured = totals.count("matured")
         val metrics = listOf(
-            countMetric("travel-created", "여행 생성", created.takeIf { available }, link = "/admin/analytics/travel"),
+            countMetric("travel-created", "여행 생성", created.takeIf { available }, link = "/admin/analytics/travel").copy(status = status),
             rateMetric("travel-activation", "7일 여행 활성화율", totals.count("activated"), matured, created - matured, "/admin/analytics/travel")
-                .let { if (available) it else it.copy(value = null, status = "uncollected", numerator = null, denominator = null, pending = null) },
-            countMetric("travel-joined", "여행 첫 참여", totals.count("joined").takeIf { available }),
+                .let { if (available) it else it.copy(value = null, status = status, numerator = null, denominator = null, pending = null) },
+            countMetric("travel-joined", "여행 첫 참여", totals.count("joined").takeIf { available }).copy(status = status),
         )
         if (!includeDetails) return TravelResults(metrics, emptyList())
         val origin = "여행 서버 확정 이력"

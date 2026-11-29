@@ -1,5 +1,7 @@
 package com.bigong.oguri.analytics
 
+import com.fasterxml.jackson.annotation.JsonSetter
+import com.fasterxml.jackson.annotation.Nulls
 import java.time.Instant
 import java.util.UUID
 
@@ -89,7 +91,7 @@ data class AppAnalyticsEvent(
     val deviceManufacturer: String? = null,
     val deviceModel: String? = null,
     val campaignCode: String? = null,
-    val properties: Map<String, String> = emptyMap(),
+    @param:JsonSetter(contentNulls = Nulls.FAIL) val properties: Map<String, String> = emptyMap(),
 )
 
 data class WebAnalyticsEvent(
