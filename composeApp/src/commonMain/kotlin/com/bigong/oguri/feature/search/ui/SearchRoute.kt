@@ -1,5 +1,7 @@
 package com.bigong.oguri.feature.search.ui
 
+import com.bigong.oguri.core.analytics.OguriAnalyticsEvent
+import com.bigong.oguri.core.analytics.trackOguriEvent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -74,6 +76,7 @@ fun SearchRoute(
         },
         onSearchQueryTextChange = searchViewModel::changeSearchQueryText,
         onSearchClick = {
+            if (searchUiState.searchQueryText.isNotBlank()) trackOguriEvent(OguriAnalyticsEvent.SEARCH_SUBMITTED)
             searchViewModel.retrySearch()
             onSearchClick()
         },

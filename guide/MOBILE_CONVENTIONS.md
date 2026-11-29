@@ -103,8 +103,8 @@
 - 마이페이지와 여행 탭은 하단 AdMob 배너를 사용한다. 여행 탭은 비회원 안내 또는 목록 조회에 성공한 화면에서 배너를 표시한다.
 
 ## 분석/공유
-- Analytics는 `core.analytics` expect/actual bridge를 사용하고, `amplitude.api.key`가 비어 있으면 초기화하지 않는다.
-- Android와 iOS의 Debug 구성은 Amplitude를 초기화하지 않는다. 배포 구성은 자동 수집 없이 명시적으로 기록한 이벤트를 보낸다. Android 초기화 코드는 Session Replay 플러그인을 등록하지 않는다.
+- `core.analytics`의 공통 수집기가 화면·사용자 조작 이벤트를 오구리 서버에 배치로 보낸다. 이벤트에 검색어·광고 URL·초대 토큰을 넣지 않는다.
+- 배포 구성은 `release.base.url`을 사용한다. 디버그 빌드는 기본적으로 전송하지 않으며, 검증 서버를 `debug.base.url`로 지정하고 `analytics.debug.enabled=true`를 설정했을 때만 전송한다. 검증 실행 코드는 `analytics.test.run.code`로 함께 지정한다.
 - iOS는 Swift 호스트에 초기화·이벤트 요청을 전달한다. 여행 생성·편집·재사용 지표는 [서버의 별도 집계](../plan/TRAVEL_PLANNER_METRICS.md)를 사용한다.
 - 사용자 행동 event name/property는 `core.analytics.OguriAnalyticsEvent.kt`에 둔다.
 - 공유는 `core.platform.ShareProvider`를 통해 처리한다.

@@ -5,4 +5,5 @@ data class Experience(
     val summary: String,
     val thumbnailUrl: String,
     val advertisementUrl: String,
+    val id: Long? = null,
 )

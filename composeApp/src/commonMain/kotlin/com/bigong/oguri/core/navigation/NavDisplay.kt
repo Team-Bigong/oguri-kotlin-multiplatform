@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -23,7 +24,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
 import com.bigong.oguri.core.ad.initializeAdMob
 import com.bigong.oguri.core.ad.tryShowHomeTransitionAd
-import com.bigong.oguri.core.analytics.initializeOguriAnalytics
+import androidx.compose.runtime.withFrameNanos
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.navigation.compose.currentBackStackEntryAsState
+import com.bigong.oguri.core.analytics.OguriEventCollector
+import com.bigong.oguri.core.analytics.analyticsCampaignFromUrl
+import com.bigong.oguri.core.analytics.trackOguriScreen
 import com.bigong.oguri.core.deeplink.TravelInviteIntent
 import com.bigong.oguri.core.deeplink.parseAppDeepLinkRoute
 import com.bigong.oguri.core.deeplink.readTravelInviteLink
@@ -86,7 +94,10 @@ fun NavDisplay(
 
     OguriTheme(darkTheme = isDarkTheme) {
         val navigator = rememberMainNavigator()
-        val currentDestination = navigator.currentDestination()
+        val currentEntry by navigator.navHostController.currentBackStackEntryAsState()
+        val currentDestination = currentEntry?.destination
+        val lifecycle = LocalLifecycleOwner.current.lifecycle
+        val lifecycleState by lifecycle.currentStateFlow.collectAsStateWithLifecycle()
         var authSessionVersion by remember { mutableIntStateOf(0) }
         val appGraph =
             remember(authSessionVersion) {
@@ -193,16 +204,47 @@ fun NavDisplay(
             }
             appGraph.deepLinkStore.clearConsumed(urlText = deepLinkUrl)
             if (invite != null) {
+                OguriEventCollector.entry("invite", analyticsCampaignFromUrl(deepLinkUrl))
                 TravelInviteIntent.receive(invite.token)
                 navigator.navigateToTravelInvite()
                 return@LaunchedEffect
             }
             val targetRoute = parseAppDeepLinkRoute(urlText = deepLinkUrl) ?: return@LaunchedEffect
+            analyticsCampaignFromUrl(deepLinkUrl)?.let { OguriEventCollector.entry("campaign", it) }
             navigator.navigateToRouteModel(targetRoute)
         }
-        LaunchedEffect(Unit) {
-            initializeOguriAnalytics()
-            initializeAdMob()
+        LaunchedEffect(Unit) { OguriEventCollector.run() }
+        LaunchedEffect(Unit) { initializeAdMob() }
+        DisposableEffect(lifecycle) {
+            val observer = LifecycleEventObserver { _, event ->
+                when (event) {
+                    Lifecycle.Event.ON_START -> OguriEventCollector.resume()
+                    Lifecycle.Event.ON_STOP -> OguriEventCollector.pause()
+                    else -> Unit
+                }
+            }
+            lifecycle.addObserver(observer)
+            onDispose {
+                lifecycle.removeObserver(observer)
+                OguriEventCollector.pause()
+            }
+        }
+        var lastScreenEntry by remember { mutableStateOf<String?>(null) }
+        LaunchedEffect(currentEntry, lifecycleState.isAtLeast(Lifecycle.State.STARTED)) {
+            val entry = currentEntry ?: return@LaunchedEffect
+            if (!lifecycleState.isAtLeast(Lifecycle.State.STARTED)) return@LaunchedEffect
+            val screen = when {
+                entry.destination.hasRoute<RouteModel.Home>() -> "home"
+                entry.destination.hasRoute<RouteModel.Calendar>() -> "calendar"
+                entry.destination.hasRoute<RouteModel.Search>() -> "search"
+                entry.destination.hasRoute<RouteModel.TravelPlans>() -> "travel_list"
+                entry.destination.hasRoute<RouteModel.MyPage>() -> "my"
+                else -> null
+            }
+            withFrameNanos { }
+            if (screen != null && lastScreenEntry != entry.id) trackOguriScreen(screen)
+            else if (lastScreenEntry == entry.id) OguriEventCollector.visible()
+            lastScreenEntry = entry.id
         }
         LaunchedEffect(currentDisplayThemeMode, isDarkTheme) {
             applyPlatformThemeMode(

@@ -1,64 +1,55 @@
 package com.bigong.oguri.core.analytics
 
-import android.content.pm.ApplicationInfo
-import com.amplitude.android.Amplitude
-import com.amplitude.android.Configuration
-import com.bigong.oguri.core.network.AMPLITUDE_API_KEY
+import android.os.Build
+import com.android.installreferrer.api.InstallReferrerClient
+import com.android.installreferrer.api.InstallReferrerStateListener
 import com.bigong.oguri.core.platform.OguriPlatformContextHolder
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withTimeoutOrNull
 
-private object AndroidOguriAnalyticsManager {
-    private var amplitude: Amplitude? = null
+internal actual fun analyticsDevice(): AnalyticsDevice {
+    val context = OguriPlatformContextHolder.applicationContext
+    val version = context?.let { runCatching { it.packageManager.getPackageInfo(it.packageName, 0).versionName }.getOrNull() }
+    return AnalyticsDevice("Android", version, Build.VERSION.RELEASE, Build.MANUFACTURER, Build.MODEL)
+}
 
-    fun initialize() {
-        if (isDebuggableApp()) return
-        if (amplitude != null || AMPLITUDE_API_KEY.isBlank()) {
-            return
-        }
-        val applicationContext = OguriPlatformContextHolder.applicationContext ?: return
-        amplitude =
-            Amplitude(
-                configuration =
-                    Configuration(
-                        apiKey = AMPLITUDE_API_KEY,
-                        context = applicationContext,
-                        autocapture = emptySet(),
-                    ),
-            )
-    }
+internal actual fun readAnalyticsStorage(key: String): String? =
+    runCatching { OguriPlatformContextHolder.applicationContext?.noBackupFilesDir?.resolve(key)?.readText() }.getOrNull()
 
-    fun track(
-        eventName: String,
-        eventProperties: Map<String, String>,
-    ) {
-        if (isDebuggableApp()) return
-        if (eventName.isBlank()) {
-            return
-        }
-        initialize()
-        val activeAmplitude: Amplitude = amplitude ?: return
-        if (eventProperties.isEmpty()) {
-            activeAmplitude.track(eventName)
-            return
-        }
-        activeAmplitude.track(eventName, eventProperties)
-    }
-
-    private fun isDebuggableApp(): Boolean {
-        val applicationContext = OguriPlatformContextHolder.applicationContext ?: return false
-        return (applicationContext.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+internal actual fun writeAnalyticsStorage(key: String, value: String) {
+    val directory = OguriPlatformContextHolder.applicationContext?.noBackupFilesDir ?: return
+    runCatching {
+        val target = directory.resolve(key)
+        val temporary = directory.resolve("$key.tmp")
+        temporary.writeText(value)
+        temporary.renameTo(target)
     }
 }
 
-actual fun initializeOguriAnalytics() {
-    AndroidOguriAnalyticsManager.initialize()
-}
+internal actual suspend fun playInstallCampaign(): AnalyticsCampaignLink? {
+    val context = OguriPlatformContextHolder.applicationContext ?: return null
+    val client = InstallReferrerClient.newBuilder(context).build()
+    val referrer = CompletableDeferred<String?>()
+    return try {
+        client.startConnection(object : InstallReferrerStateListener {
+            override fun onInstallReferrerSetupFinished(responseCode: Int) {
+                val value = if (responseCode == InstallReferrerClient.InstallReferrerResponse.OK) {
+                    runCatching { client.installReferrer.installReferrer }.getOrNull()
+                } else null
+                referrer.complete(value)
+            }
 
-actual fun trackOguriEvent(
-    eventName: String,
-    eventProperties: Map<String, String>,
-) {
-    AndroidOguriAnalyticsManager.track(
-        eventName = eventName,
-        eventProperties = eventProperties,
-    )
+            override fun onInstallReferrerServiceDisconnected() {
+                referrer.complete(null)
+            }
+        })
+        withTimeoutOrNull(3_000L) { referrer.await() }?.let(::analyticsCampaignFromQuery)
+    } catch (failure: CancellationException) {
+        throw failure
+    } catch (_: Exception) {
+        null
+    } finally {
+        runCatching { client.endConnection() }
+    }
 }

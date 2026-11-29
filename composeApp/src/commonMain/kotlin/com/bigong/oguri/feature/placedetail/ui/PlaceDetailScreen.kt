@@ -78,7 +78,7 @@ fun PlaceDetailScreen(
     onRetryClick: () -> Unit,
     onShareClick: () -> Unit,
     onSaveToggleClick: () -> Unit,
-    onExperienceClick: (String, String) -> Unit,
+    onExperienceClick: (Long?, String) -> Unit,
     onFlightClick: (String) -> Unit,
     onPlaceClick: (Long) -> Unit,
     onPhotoClick: (List<String>, Int) -> Unit,
@@ -226,7 +226,7 @@ fun PlaceDetailScreen(
                                         }
                                     },
                                     onClick = { destinationUrl ->
-                                        onExperienceClick(experience.title, destinationUrl)
+                                        onExperienceClick(experience.id, destinationUrl)
                                     },
                                 )
                             }
