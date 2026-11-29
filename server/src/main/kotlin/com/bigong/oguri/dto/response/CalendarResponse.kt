@@ -1,5 +1,6 @@
 package com.bigong.oguri.dto.response
 
+import com.fasterxml.jackson.annotation.JsonProperty
 import io.swagger.v3.oas.annotations.media.Schema
 import java.time.LocalDate
 
@@ -32,6 +33,7 @@ data class CalendarPeriodRecommendationResponse(
     @field:Schema(description = "기간 내 휴일 날짜 상세 목록")
     val holidayDateDetails: List<CalendarHolidayDateResponse>,
     @field:Schema(description = "저장된 일정 여부", example = "false")
+    @get:JsonProperty("saved")
     val isSaved: Boolean,
 )
 

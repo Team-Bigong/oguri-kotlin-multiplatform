@@ -1,5 +1,6 @@
 package com.bigong.oguri.dto.response
 
+import com.fasterxml.jackson.annotation.JsonProperty
 import java.time.LocalDate
 
 /**
@@ -36,6 +37,7 @@ data class HomeMonthlyTopPeriodResponse(
  */
 data class HomeRecommendPeriodResponse(
     val rank: Int,
+    @get:JsonProperty("saved")
     val isSaved: Boolean,
     val startDate: LocalDate,
     val endDate: LocalDate,
@@ -55,7 +57,8 @@ data class PlaceResponse(
     val city: String,
     val summary: String,
     val thumbnailUrl: String,
-    val isSaved: Boolean, // 찜 여부 추가
+    @get:JsonProperty("saved")
+    val isSaved: Boolean,
 )
 
 /**
