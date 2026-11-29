@@ -1,5 +1,7 @@
 package com.bigong.oguri.service
 
+import com.bigong.oguri.analytics.AnalyticsCollector
+import com.bigong.oguri.config.AnalyticsActionContext
 import com.bigong.oguri.domain.SavedDestination
 import com.bigong.oguri.dto.response.ExperienceResponse
 import com.bigong.oguri.dto.response.PlaceDetailResponse
@@ -28,6 +30,7 @@ class DestinationService(
     private val countryRepository: com.bigong.oguri.repository.CountryRepository,
     private val placeRecommendationService: PlaceRecommendationService,
     private val transactionManager: PlatformTransactionManager,
+    private val analytics: AnalyticsCollector,
 ) {
     // 대한민국의 빅맥 지수를 캐싱 (성능 최적화)
     private var koreaBigMacIndex: BigDecimal? = null
@@ -39,10 +42,12 @@ class DestinationService(
     fun saveDestination(
         id: Int,
         memberId: String,
+        context: AnalyticsActionContext = AnalyticsActionContext(),
     ) {
         val existing = savedDestinationRepository.findByMemberIdAndDestinationId(memberId, id)
         if (existing != null) return
         savedDestinationRepository.save(SavedDestination(memberId = memberId, destinationId = id))
+        analytics.confirm("destination_saved", memberId, context.sessionId, context.platform, mapOf("place_id" to id.toString()))
     }
 
     /**
@@ -124,6 +129,7 @@ class DestinationService(
                         summary = experience.description,
                         thumbnailUrl = experience.thumbnailUrl,
                         advertisementUrl = experience.link,
+                        id = experience.id.toLong(),
                     )
                 }
 

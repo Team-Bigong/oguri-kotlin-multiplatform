@@ -97,7 +97,7 @@ export const LabelInput = ({
       <View style={styles.fieldLabelRow}>
         <Text style={styles.fieldLabel}>{label}</Text>
         {enableBoldFormatting && (
-          <Pressable style={styles.formatButton} onPress={applyBoldFormat}>
+          <Pressable accessibilityRole="button" accessibilityLabel="굵게 표시" style={styles.formatButton} onPress={applyBoldFormat}>
             <Text style={styles.formatButtonText}>B</Text>
           </Pressable>
         )}
@@ -105,6 +105,7 @@ export const LabelInput = ({
       {enableBoldFormatting ? (
         multiline ? (
           <textarea
+            aria-label={label}
             ref={(element) => {
               inputElementReference.current = element
             }}
@@ -114,6 +115,7 @@ export const LabelInput = ({
           />
         ) : (
           <input
+            aria-label={label}
             ref={(element) => {
               inputElementReference.current = element
             }}
@@ -126,6 +128,7 @@ export const LabelInput = ({
         )
       ) : (
         <TextInput
+          accessibilityLabel={label}
           value={value}
           multiline={multiline}
           keyboardType={keyboardType}

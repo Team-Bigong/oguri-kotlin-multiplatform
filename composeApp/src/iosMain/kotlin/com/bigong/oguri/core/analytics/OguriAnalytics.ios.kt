@@ -1,39 +1,35 @@
 package com.bigong.oguri.core.analytics
 
-import com.bigong.oguri.core.network.AMPLITUDE_API_KEY
-import platform.Foundation.NSNotificationCenter
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.alloc
+import kotlinx.cinterop.memScoped
+import kotlinx.cinterop.ptr
+import kotlinx.cinterop.toKString
+import platform.Foundation.NSBundle
+import platform.Foundation.NSUserDefaults
+import platform.UIKit.UIDevice
+import platform.posix.uname
+import platform.posix.utsname
 
-private const val IOS_NOTIFICATION_AMPLITUDE_INITIALIZE = "OguriAmplitudeInitialize"
-private const val IOS_NOTIFICATION_AMPLITUDE_TRACK = "OguriAmplitudeTrack"
-private const val IOS_NOTIFICATION_KEY_API_KEY = "apiKey"
-private const val IOS_NOTIFICATION_KEY_EVENT_NAME = "eventName"
-private const val IOS_NOTIFICATION_KEY_EVENT_PROPERTIES = "eventProperties"
-
-actual fun initializeOguriAnalytics() {
-    if (AMPLITUDE_API_KEY.isBlank()) {
-        return
+@OptIn(ExperimentalForeignApi::class)
+internal actual fun analyticsDevice(): AnalyticsDevice {
+    val model = memScoped {
+        val deviceName = alloc<utsname>()
+        if (uname(deviceName.ptr) == 0) deviceName.machine.toKString() else null
     }
-    NSNotificationCenter.defaultCenter.postNotificationName(
-        aName = IOS_NOTIFICATION_AMPLITUDE_INITIALIZE,
-        `object` = null,
-        userInfo = mapOf(IOS_NOTIFICATION_KEY_API_KEY to AMPLITUDE_API_KEY),
+    return AnalyticsDevice(
+        "iOS",
+        NSBundle.mainBundle.objectForInfoDictionaryKey("CFBundleShortVersionString") as? String,
+        UIDevice.currentDevice.systemVersion,
+        "Apple",
+        model,
     )
 }
 
-actual fun trackOguriEvent(
-    eventName: String,
-    eventProperties: Map<String, String>,
-) {
-    if (eventName.isBlank()) {
-        return
-    }
-    NSNotificationCenter.defaultCenter.postNotificationName(
-        aName = IOS_NOTIFICATION_AMPLITUDE_TRACK,
-        `object` = null,
-        userInfo =
-            mapOf(
-                IOS_NOTIFICATION_KEY_EVENT_NAME to eventName,
-                IOS_NOTIFICATION_KEY_EVENT_PROPERTIES to eventProperties,
-            ),
-    )
+internal actual fun readAnalyticsStorage(key: String): String? = NSUserDefaults.standardUserDefaults.stringForKey(key)
+
+internal actual fun writeAnalyticsStorage(key: String, value: String) {
+    NSUserDefaults.standardUserDefaults.setObject(value, forKey = key)
 }
+
+internal actual suspend fun playInstallCampaign(): AnalyticsCampaignLink? = null

@@ -210,47 +210,11 @@ export const styles = StyleSheet.create({
   contentInnerContainer: {
     paddingBottom: 120
   },
-  destinationsWorkspace: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 12
-  },
-  destinationsWorkspaceStacked: {
-    flexDirection: "column"
-  },
-  destinationEditorColumn: {
-    flex: 1,
-    minWidth: 0
-  },
-  destinationListColumn: {
-    width: 380,
-    flexShrink: 0
-  },
-  destinationListColumnStacked: {
-    width: "100%"
-  },
-  destinationListPanel: {
-    gap: 10,
-    maxHeight: 760,
-    overflow: "hidden"
-  },
-  destinationListScrollArea: {
-    flexGrow: 0
-  },
-  destinationListContainer: {
-    gap: 10,
-    paddingBottom: 4
-  },
-  sectionCard: {
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: "#c1d1ec",
-    backgroundColor: "#ffffff",
-    padding: 18,
-    gap: 12
+  editorFields: {
+    gap: 13
   },
   sectionTitle: {
-    color: "#163b70",
+    color: "#0f172a",
     fontSize: 20,
     fontWeight: "800",
     marginTop: 4
@@ -258,12 +222,8 @@ export const styles = StyleSheet.create({
   row: {
     gap: 7
   },
-  rowSplitContainer: {
-    flexDirection: "row",
-    gap: 12
-  },
   fieldLabel: {
-    color: "#305787",
+    color: "#334155",
     fontSize: 14,
     fontWeight: "700"
   },
@@ -288,25 +248,25 @@ export const styles = StyleSheet.create({
   },
   textInput: {
     borderWidth: 1,
-    borderColor: "#bfd1ef",
+    borderColor: "#94a3b8",
     borderRadius: 10,
-    backgroundColor: "#f8fbff",
+    backgroundColor: "#f8fafc",
     minHeight: 44,
     paddingHorizontal: 10,
     paddingVertical: 8
   },
   textInputMultiline: {
     borderWidth: 1,
-    borderColor: "#bfd1ef",
+    borderColor: "#94a3b8",
     borderRadius: 10,
-    backgroundColor: "#f8fbff",
+    backgroundColor: "#f8fafc",
     minHeight: 94,
     paddingHorizontal: 10,
     paddingVertical: 8,
     textAlignVertical: "top"
   },
   helperText: {
-    color: "#5e7fa7"
+    color: "#526175"
   },
   uploadRow: {
     gap: 8
@@ -337,7 +297,7 @@ export const styles = StyleSheet.create({
     borderRadius: 8,
     overflow: "hidden",
     borderWidth: 1,
-    borderColor: "#bfd1ef",
+    borderColor: "#94a3b8",
     backgroundColor: "#e9f2ff"
   },
   imageRow: {
@@ -413,7 +373,7 @@ export const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 12,
     gap: 6,
-    backgroundColor: "#f8fbff"
+    backgroundColor: "#f8fafc"
   },
   listItemTitle: {
     color: "#173f74",
@@ -455,20 +415,20 @@ export const styles = StyleSheet.create({
 
 export const htmlFieldStyle: React.CSSProperties = {
   minHeight: 40,
-  borderColor: "#bfd1ef",
+  borderColor: "#94a3b8",
   borderRadius: 10,
   borderWidth: 1,
   padding: 8,
-  backgroundColor: "#f8fbff"
+  backgroundColor: "#f8fafc"
 }
 
 export const htmlTextAreaFieldStyle: React.CSSProperties = {
   minHeight: 94,
-  borderColor: "#bfd1ef",
+  borderColor: "#94a3b8",
   borderRadius: 10,
   borderWidth: 1,
   padding: 8,
-  backgroundColor: "#f8fbff",
+  backgroundColor: "#f8fafc",
   resize: "vertical",
   fontFamily: "inherit",
   fontSize: 14
@@ -572,5 +532,5 @@ export const htmlImageUrlLinkStyle: React.CSSProperties = {
   color: "#48678f",
   fontSize: "12px",
   textDecoration: "underline",
-  wordBreak: "break-all"
+  overflowWrap: "anywhere"
 }

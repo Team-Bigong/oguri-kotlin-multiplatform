@@ -8,5 +8,7 @@ interface TravelRecommendationUsageRepository {
     suspend fun record(
         source: TravelRecommendationSource,
         entry: TravelRecommendationEntry,
+        flowId: String? = null,
+        occurredAt: String? = null,
     )
 }

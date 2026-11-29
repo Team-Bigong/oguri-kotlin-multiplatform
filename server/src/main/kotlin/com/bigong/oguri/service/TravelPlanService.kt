@@ -50,6 +50,7 @@ class TravelPlanService(
         memberId: String,
         request: CreateTravelPlanRequest,
         sessionId: UUID? = null,
+        recommendationFlowId: UUID? = null,
     ): TravelPlanSummaryResponse {
         // The member row serializes creation retries, including the first insert.
         if (memberId == AuthContext.GUEST_MEMBER_ID || members.findForTravelCreation(memberId) == null) {
@@ -85,7 +86,7 @@ class TravelPlanService(
                         sourceEndDate = request.source?.endDate,
                     ),
                 )
-        usage.start(plan, memberId, TravelUsageEntry.CREATED, sessionId)
+        usage.start(plan, memberId, TravelUsageEntry.CREATED, sessionId, recommendationFlowId)
         return plan.toSummary()
     }
 

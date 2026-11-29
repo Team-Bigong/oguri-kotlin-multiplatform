@@ -25,7 +25,6 @@ struct iOSApp: App {
             KakaoSDK.initSDK(appKey: kakaoAppKey)
             KakaoAuthProvider_iosKt.installKakaoLoginHost(host: KakaoLoginBridge())
         }
-        AmplitudeBridge.shared.startObserving()
         KakaoShareDispatcher.shared.startObserving()
         OguriAdMobBridge.shared.startObserving()
         OguriThemeModeBridge.shared.startObserving()

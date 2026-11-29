@@ -1,5 +1,7 @@
 package com.bigong.oguri.service
 
+import com.bigong.oguri.analytics.AnalyticsCollector
+import com.bigong.oguri.config.AnalyticsActionContext
 import com.bigong.oguri.domain.Member
 import com.bigong.oguri.dto.response.KakaoUserInfoResponse
 import com.bigong.oguri.dto.response.LoginResponse
@@ -47,15 +49,16 @@ class MemberService(
     private val savedDestinationRepository: SavedDestinationRepository,
     private val destinationRepository: DestinationRepository,
     private val transactionTemplate: TransactionTemplate,
+    private val analytics: AnalyticsCollector,
 ) {
     /**
      * 카카오 로그인 및 가입
      */
-    fun loginWithKakao(accessToken: String): LoginResponse {
+    fun loginWithKakao(accessToken: String, context: AnalyticsActionContext = AnalyticsActionContext()): LoginResponse {
         val startedAt = System.currentTimeMillis()
         val kakaoUserInfo = getKakaoUserInfo(accessToken)
         val kakaoId = "KAKAO_${kakaoUserInfo.id}"
-        val response = createLoginResponse(kakaoId)
+        val response = createLoginResponse(kakaoId, context)
         logger.info("Kakao login completed. memberId={}, elapsedMs={}", kakaoId, System.currentTimeMillis() - startedAt)
         return response
     }
@@ -63,11 +66,11 @@ class MemberService(
     /**
      * Apple 로그인 및 가입
      */
-    fun loginWithApple(identityToken: String): LoginResponse {
+    fun loginWithApple(identityToken: String, context: AnalyticsActionContext = AnalyticsActionContext()): LoginResponse {
         val startedAt = System.currentTimeMillis()
         val appleSubject = appleIdentityTokenVerifier.extractAppleSubject(identityToken)
         val appleMemberId = "APPLE_$appleSubject"
-        val response = createLoginResponse(appleMemberId)
+        val response = createLoginResponse(appleMemberId, context)
         logger.info("Apple login completed. memberId={}, elapsedMs={}", appleMemberId, System.currentTimeMillis() - startedAt)
         return response
     }
@@ -75,11 +78,11 @@ class MemberService(
     /**
      * Google 로그인 및 가입
      */
-    fun loginWithGoogle(identityToken: String): LoginResponse {
+    fun loginWithGoogle(identityToken: String, context: AnalyticsActionContext = AnalyticsActionContext()): LoginResponse {
         val startedAt = System.currentTimeMillis()
         val googleSubject = googleIdentityTokenVerifier.extractGoogleSubject(identityToken)
         val googleMemberId = "GOOGLE_$googleSubject"
-        val response = createLoginResponse(googleMemberId)
+        val response = createLoginResponse(googleMemberId, context)
         logger.info("Google login completed. memberId={}, elapsedMs={}", googleMemberId, System.currentTimeMillis() - startedAt)
         return response
     }
@@ -191,17 +194,19 @@ class MemberService(
         return kakaoResponse
     }
 
-    private fun createLoginResponse(memberId: String): LoginResponse =
+    private fun createLoginResponse(memberId: String, context: AnalyticsActionContext = AnalyticsActionContext()): LoginResponse =
         transactionTemplate.execute {
-            val member = findOrCreateMember(memberId)
+            val member = findOrCreateMember(memberId, context)
             issueLoginTokens(member)
         } ?: throw IllegalStateException("로그인 트랜잭션 처리에 실패했습니다.")
 
-    private fun findOrCreateMember(memberId: String): Member =
+    private fun findOrCreateMember(memberId: String, context: AnalyticsActionContext): Member =
         memberRepository.findById(memberId).orElseGet {
             val newMember = Member(id = memberId)
             newMember.setNicknameOnce(generateUniqueNickname())
-            memberRepository.save(newMember)
+            memberRepository.save(newMember).also {
+                analytics.confirm("member_registered", memberId, context.sessionId, context.platform)
+            }
         }
 
     private fun issueLoginTokens(member: Member): LoginResponse {
@@ -237,14 +242,17 @@ class MemberService(
         memberId: String,
         preferred: Int,
         remaining: Int,
+        context: AnalyticsActionContext = AnalyticsActionContext(),
     ) {
         validateDayOffRules(preferred, remaining)
         val member =
             memberRepository.findById(memberId).orElseThrow {
                 ResponseStatusException(HttpStatus.NOT_FOUND, "사용자를 찾을 수 없습니다.")
             }
+        val firstCompletion = !member.onboardingCompleted
         member.completeOnboarding(preferred, remaining)
         memberRepository.save(member)
+        if (firstCompletion) analytics.confirm("onboarding_completed", memberId, context.sessionId, context.platform)
     }
 
     @Transactional

@@ -1,5 +1,6 @@
 package com.bigong.oguri.controller
 
+import com.bigong.oguri.config.analyticsActionContext
 import com.bigong.oguri.dto.request.AppleLoginRequest
 import com.bigong.oguri.dto.request.GoogleLoginRequest
 import com.bigong.oguri.dto.request.KakaoLoginRequest
@@ -24,7 +25,8 @@ class AuthController(
     @PostMapping("/login/kakao")
     fun loginWithKakao(
         @RequestBody request: KakaoLoginRequest,
-    ): LoginResponse = memberService.loginWithKakao(request.accessToken)
+        httpRequest: jakarta.servlet.http.HttpServletRequest,
+    ): LoginResponse = memberService.loginWithKakao(request.accessToken, httpRequest.analyticsActionContext())
 
     @Operation(
         summary = "애플 로그인",
@@ -33,7 +35,8 @@ class AuthController(
     @PostMapping("/login/apple")
     fun loginWithApple(
         @RequestBody request: AppleLoginRequest,
-    ): LoginResponse = memberService.loginWithApple(request.identityToken)
+        httpRequest: jakarta.servlet.http.HttpServletRequest,
+    ): LoginResponse = memberService.loginWithApple(request.identityToken, httpRequest.analyticsActionContext())
 
     @Operation(
         summary = "구글 로그인",
@@ -42,7 +45,8 @@ class AuthController(
     @PostMapping("/login/google")
     fun loginWithGoogle(
         @RequestBody request: GoogleLoginRequest,
-    ): LoginResponse = memberService.loginWithGoogle(request.identityToken)
+        httpRequest: jakarta.servlet.http.HttpServletRequest,
+    ): LoginResponse = memberService.loginWithGoogle(request.identityToken, httpRequest.analyticsActionContext())
 
     @Operation(summary = "토큰 재발급", description = "만료된 액세스 토큰을 리프레시 토큰으로 갱신합니다. Authorization 헤더 없이 호출합니다.")
     @PostMapping("/refresh")
