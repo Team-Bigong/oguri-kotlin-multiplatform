@@ -1,13 +1,15 @@
 import React from "react"
-import { ScrollView, Text, View } from "react-native"
+import { Text, View } from "react-native"
 import { Country } from "../../../types/admin"
-import { htmlFieldStyle, styles } from "../styles/adminStyles"
+import { styles } from "../styles/adminStyles"
 import { CountryFormState } from "../types/adminLocalTypes"
+import { AdminManagementWorkspace } from "./AdminManagementWorkspace"
 import { ActionButton } from "./ActionButton"
 import { LabelInput } from "./LabelInput"
 
 type CountriesSectionProps = {
-  isWideDesktopLayout: boolean
+  totalCount: number
+  selectedItem?: Country
   countryFormState: CountryFormState
   setCountryFormState: React.Dispatch<React.SetStateAction<CountryFormState>>
   filteredCountries: Country[]
@@ -20,7 +22,8 @@ type CountriesSectionProps = {
 }
 
 export const CountriesSection = ({
-  isWideDesktopLayout,
+  totalCount,
+  selectedItem,
   countryFormState,
   setCountryFormState,
   filteredCountries,
@@ -32,10 +35,13 @@ export const CountriesSection = ({
   onDeleteCountry
 }: CountriesSectionProps): React.JSX.Element => {
   return (
-    <View style={[styles.destinationsWorkspace, !isWideDesktopLayout && styles.destinationsWorkspaceStacked]}>
-      <View style={styles.destinationEditorColumn}>
-        <View style={styles.sectionCard}>
-          <Text style={styles.sectionTitle}>나라 추가/수정</Text>
+    <AdminManagementWorkspace entity="국가" searchLabel="국가명·통화 코드 검색" search={countryListSearchKeyword}
+      onSearch={setCountryListSearchKeyword} items={filteredCountries} totalCount={totalCount}
+      selectedItem={selectedItem} onReset={onResetCountryForm} onDelete={onDeleteCountry}
+        title={country => country.name}
+        detail={country => [country.currencyCode, country.bigMacIndex != null && `빅맥지수 ${country.bigMacIndex}`].filter(Boolean).join(" · ")}
+        onSelect={onLoadCountry}>
+        <View style={styles.editorFields}>
           <Text style={styles.helperText}>빅맥지수는 국가 기준으로 관리되며 장소 상세의 상대 물가 계산에 사용됩니다.</Text>
           <LabelInput
             label="국가명"
@@ -59,36 +65,6 @@ export const CountriesSection = ({
             <ActionButton label="폼 초기화" variant="secondary" onPress={onResetCountryForm} />
           </View>
         </View>
-      </View>
-
-      <View style={[styles.destinationListColumn, !isWideDesktopLayout && styles.destinationListColumnStacked]}>
-        <View style={[styles.sectionCard, styles.destinationListPanel]}>
-          <Text style={styles.sectionTitle}>나라 목록</Text>
-          <Text style={styles.helperText}>국가명, 통화 코드, 빅맥지수를 함께 관리합니다.</Text>
-          <input
-            value={countryListSearchKeyword}
-            onChange={(event) => setCountryListSearchKeyword(event.target.value)}
-            style={htmlFieldStyle}
-            placeholder="국가명/통화 코드/빅맥지수 검색"
-          />
-          <ScrollView style={styles.destinationListScrollArea} contentContainerStyle={styles.destinationListContainer}>
-            {filteredCountries.map((country) => (
-              <View style={styles.listItemCard} key={country.id}>
-                <Text style={styles.listItemTitle}>{country.name}</Text>
-                <Text style={styles.listItemDescription}>통화 코드: {country.currencyCode ?? "-"}</Text>
-                <Text style={styles.listItemDescription}>빅맥지수: {country.bigMacIndex == null ? "-" : country.bigMacIndex}</Text>
-                <View style={styles.rowButtonContainer}>
-                  <ActionButton label="불러오기" variant="secondary" onPress={() => onLoadCountry(country)} />
-                  <ActionButton label="삭제" variant="danger" onPress={() => onDeleteCountry(country.id)} />
-                </View>
-              </View>
-            ))}
-            {filteredCountries.length === 0 && (
-              <Text style={styles.helperText}>검색 결과가 없습니다.</Text>
-            )}
-          </ScrollView>
-        </View>
-      </View>
-    </View>
+    </AdminManagementWorkspace>
   )
 }

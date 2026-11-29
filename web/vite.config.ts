@@ -4,7 +4,7 @@ import react from "@vitejs/plugin-react"
 
 export default defineConfig(({ mode }) => {
   const settings = { ...loadEnv(mode, path.resolve(__dirname, ".."), ""), ...process.env }
-  const androidFingerprint = (settings.ANDROID_APP_LINKS_SHA256?.trim() || settings.TRAVEL_ANDROID_SIGNING_SHA256?.trim()).toUpperCase()
+  const androidFingerprint = (settings.ANDROID_APP_LINKS_SHA256?.trim() || settings.TRAVEL_ANDROID_SIGNING_SHA256?.trim() || "").toUpperCase()
   const appleAppId = (settings.IOS_UNIVERSAL_LINKS_APP_ID?.trim() || settings.TRAVEL_IOS_APP_ID?.trim())
   if (androidFingerprint && !/^([A-F0-9]{2}:){31}[A-F0-9]{2}$/.test(androidFingerprint)) {
     throw new Error("ANDROID_APP_LINKS_SHA256 must be a colon-separated SHA-256 fingerprint")
