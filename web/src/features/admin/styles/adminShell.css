@@ -129,3 +129,29 @@
 @media (max-width: 1359px) {
   .admin-editor { width: 100%; }
 }
+
+button.admin-action-button {
+  background: #086758;
+  color: white;
+  border: 1px solid #086758;
+  border-radius: 8px;
+  min-height: 40px;
+  padding: .48rem .68rem;
+  font-size: .875rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+button.admin-action-button:hover { background: #07574b; }
+button.admin-action-button[data-variant=secondary] {
+  background: #fff;
+  border-color: #abbcbe;
+  color: #0f172a;
+}
+button.admin-action-button[data-variant=secondary]:hover { background: #e6f7f4; }
+button.admin-action-button[data-variant=danger] {
+  background: #fff;
+  border-color: #d0a5a1;
+  color: #962a24;
+}
+button.admin-action-button[data-variant=danger]:hover { background: #fbeceb; }
+button.admin-action-button:focus-visible { outline: 2px solid #086758; outline-offset: 3px; }
