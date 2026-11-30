@@ -30,11 +30,11 @@ export const HolidaysSection = ({
   onResetHolidayForm
 }: HolidaysSectionProps): React.JSX.Element => {
   return (
-    <AdminManagementWorkspace entity="공휴일" searchLabel="날짜·이름 검색" search={holidayListSearchKeyword}
+    <AdminManagementWorkspace entity="공휴일" searchLabel="날짜나 이름으로 검색" search={holidayListSearchKeyword}
       onSearch={setHolidayListSearchKeyword} items={filteredPublicHolidays} totalCount={totalCount}
       selectedItem={selectedItem} onReset={onResetHolidayForm} onDelete={onDeleteHoliday}
         title={holiday => holiday.name}
-        detail={holiday => `${holiday.holidayDate} · ${holiday.isActualHoliday ? "실제 공휴일" : "참고일"}`}
+        detail={holiday => `${holiday.holidayDate} · ${holiday.isActualHoliday ? "실제 공휴일" : "참고용 날짜"}`}
         onSelect={holiday => setHolidayFormState({
           selectedId: holiday.id,
           holidayDate: holiday.holidayDate,

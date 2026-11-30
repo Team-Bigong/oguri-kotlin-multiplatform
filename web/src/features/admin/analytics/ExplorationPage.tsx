@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import { adminApiClient } from "../../../lib/apiClient"
+import { adminApiClient, adminErrorText } from "../../../lib/apiClient"
 import { interceptAdminLink, navigateAdmin } from "../adminRoute"
 import { CommonFilters } from "./AnalyticsFilters"
 import { SectionPanel } from "./AnalyticsFigures"
@@ -34,7 +34,7 @@ const memberGroups: Segment[] = [
   { step: defaultStep("travel_created"), minimumCount: 0, maximumCount: 0, daysFromStart: 7 },
 ]
 const controls = {
-  units: [["events", "이벤트 횟수"], ["members", "고유 회원"], ["installations", "비회원 설치"], ["sessions", "관측 세션"]],
+  units: [["events", "이벤트 횟수"], ["members", "중복을 뺀 회원 수"], ["installations", "비회원 설치"], ["sessions", "확인된 세션"]],
   windows: [["session", "같은 세션"], ["24h", "24시간 이내"], ["7d", "7일 이내"]],
 }
 
@@ -52,7 +52,7 @@ export function ReportPage({query, href, refresh, reportId}: Props) {
       .then(result => { setDefinitions(Array.isArray(result) ? result : [result]); setLoading(false) })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return
-        setError(error instanceof Error ? error.message : "리포트를 불러오지 못했어요.")
+        setError(adminErrorText(error, "리포트를 불러오지 못했어요."))
         setLoading(false)
       })
     return () => controller.abort()
@@ -61,9 +61,9 @@ export function ReportPage({query, href, refresh, reportId}: Props) {
   if (error) return <p role="alert">{error} <button type="button" onClick={() => setRetried(value => value + 1)}>다시 시도</button></p>
   if (reportId && definitions[0]) return <ExplorationPage query={query} href={href} refresh={refresh} report={definitions[0]} />
   return <section className="admin-panel">
-    <header><h2>리포트 목록</h2><a href={href("/admin/analytics/explore")} onClick={interceptAdminLink}>새 탐색 분석</a></header>
+    <header><h2>리포트 목록</h2><a href={href("/admin/analytics/explore")} onClick={interceptAdminLink}>새 분석 시작</a></header>
     {definitions.length === 0 ? <p>아직 저장한 리포트가 없어요.</p> : <div className="admin-table-wrap">
-      <table className="admin-table"><thead><tr><th>제목</th><th>분석 유형</th><th>기간</th><th>현황 고정</th><th>수정 시각</th></tr></thead>
+      <table className="admin-table"><thead><tr><th>제목</th><th>분석 유형</th><th>기간</th><th>현황 고정</th><th>최근 수정</th></tr></thead>
         <tbody>{definitions.map(report => <tr key={report.id}>
           <th scope="row"><a href={href("/admin/analytics/reports/" + report.id, false)} onClick={interceptAdminLink}>{report.title}</a></th>
           <td>{typeLabels[report.definition.type]}</td>
@@ -129,7 +129,7 @@ export function ExplorationPage({query, href, refresh, report}: Props & { report
         }
       }).catch((error: unknown) => {
         if (controller.signal.aborted) return
-        setResultState({ loading: false, error: error instanceof Error ? error.message : "분석 결과를 불러오지 못했어요." })
+        setResultState({ loading: false, error: adminErrorText(error, "분석 결과를 불러오지 못했어요.") })
       })
   }
   useEffect(() => {
@@ -139,7 +139,7 @@ export function ExplorationPage({query, href, refresh, report}: Props & { report
       adminApiClient.get<EventDefinition[]>(endpoint + "/dictionary", controller.signal),
       adminApiClient.get<SavedDefinition<Segment>[]>(endpoint + "/segments", controller.signal),
     ]).then(([catalog, segments]) => { setDefinitions(catalog); setSavedSegments(segments) })
-      .catch(() => { if (!controller.signal.aborted) setCatalogError("이벤트 정의와 세그먼트를 불러오지 못했어요. 페이지를 새로고침해 주세요.") })
+      .catch(() => { if (!controller.signal.aborted) setCatalogError("이벤트 목록과 저장한 비교 그룹을 불러오지 못했어요.") })
     return () => controller.abort()
   }, [catalogVersion])
   useEffect(() => {
@@ -198,7 +198,7 @@ export function ExplorationPage({query, href, refresh, report}: Props & { report
       setSaveState({busy: false, error: "", message: "리포트를 저장했어요."})
       navigateAdmin(href("/admin/analytics/reports/" + saved.id, false))
     } catch (error) {
-      setSaveState({busy: false, error: error instanceof Error ? error.message : "리포트를 저장하지 못했어요. 다시 시도해 주세요.", message: ""})
+      setSaveState({busy: false, error: adminErrorText(error, "리포트를 저장하지 못했어요. 다시 시도해 주세요."), message: ""})
     }
   }
   const saveSegment = async () => {
@@ -208,10 +208,10 @@ export function ExplorationPage({query, href, refresh, report}: Props & { report
       if (selectedSegment) await adminApiClient.put(endpoint + "/segments/" + selectedSegment, body)
       else await adminApiClient.post(endpoint + "/segments", body)
       setCatalogVersion(value => value + 1)
-      setSaveState({busy: false, error: "", message: "세그먼트를 저장했어요."})
+      setSaveState({busy: false, error: "", message: "비교 그룹을 저장했어요."})
       segmentDialog.current?.close()
     } catch (error) {
-      setSaveState({busy: false, error: error instanceof Error ? error.message : "세그먼트를 저장하지 못했어요. 다시 시도해 주세요.", message: ""})
+      setSaveState({busy: false, error: adminErrorText(error, "비교 그룹을 저장하지 못했어요. 다시 시도해 주세요."), message: ""})
     }
   }
   const patchSegment = (index: number, segment: Segment) => setDraft(value => ({...value,
@@ -220,8 +220,8 @@ export function ExplorationPage({query, href, refresh, report}: Props & { report
     .reduce((all, properties) => all.filter(property => properties.includes(property)), definitions.flatMap(item => item.properties))
   return <>
     {report && <section className="admin-panel"><h2>{report.title}</h2><p className="admin-small">
-      {report.recentDays ? `최근 ${report.recentDays}일` : "고정 날짜"} · 정의 버전 {report.definitionVersion}
-      {report.definitionVersion !== 1 && " · 현재 정의 버전 1로 조회했어요."}{report.pinned && " · 현황 고정됨"}
+      {report.recentDays ? `최근 ${report.recentDays}일` : "선택한 날짜로 고정"} · 집계 기준 버전 {report.definitionVersion}
+      {report.definitionVersion !== 1 && " · 분석에는 현재 집계 기준인 버전 1을 적용해요."}{report.pinned && " · 현황에 고정됨"}
     </p></section>}
     <CommonFilters page="explore" query={displayQuery} href={href} />
     <div className="admin-tabs admin-segments" role="group" aria-label="분석 방식">
@@ -232,19 +232,19 @@ export function ExplorationPage({query, href, refresh, report}: Props & { report
     <div className="admin-workspace">
       <section className="admin-panel">
         <header><h2>분석 조건</h2><button className="admin-explore-toggle" type="button" aria-expanded={formOpen}
-          aria-controls="admin-explore-settings" onClick={() => setFormOpen(value => !value)}>{formOpen ? "접기" : "열기"}</button></header>
+          aria-controls="admin-explore-settings" onClick={() => setFormOpen(value => !value)}>{formOpen ? "조건 접기" : "조건 펼치기"}</button></header>
         <form id="admin-explore-settings" className={`admin-stack ${formOpen ? "is-expanded" : ""}`}
           onInvalid={() => setFormOpen(true)} onSubmit={event => {
             event.preventDefault()
             run()
           }}>
           {draft.type === "retention" && <div className="admin-actions">
-            <button type="button" onClick={() => useRetention("register")}>가입 후 앱 활성</button>
-            <button type="button" onClick={() => useRetention("travel")}>같은 여행 다시 표시</button>
-            <button type="button" onClick={() => useRetention("groups")}>첫 여행 생성 그룹 비교</button>
+            <button type="button" onClick={() => useRetention("register")}>가입 후 앱 다시 사용</button>
+            <button type="button" onClick={() => useRetention("travel")}>같은 여행 다시 열기</button>
+            <button type="button" onClick={() => useRetention("groups")}>가입 후 7일 내 여행 생성 여부 비교</button>
           </div>}
           {draft.steps.map((step, index) => <fieldset className="admin-stack" key={index}><legend>
-            {draft.type === "retention" ? index === 0 ? "시작 이벤트" : "복귀 이벤트" : `이벤트 ${index + 1}`}
+            {draft.type === "retention" ? index === 0 ? "시작 이벤트" : "재방문으로 셀 이벤트" : `이벤트 ${index + 1}`}
           </legend>
             <StepFields definitions={definitions} step={step} update={next => setStep(index, next)} />
             {(draft.type === "trend" || draft.type === "funnel") && <div className="admin-actions">
@@ -260,17 +260,19 @@ export function ExplorationPage({query, href, refresh, report}: Props & { report
             {controls.units.filter(([key]) => draft.type === "trend" || (key !== "events" && (draft.type !== "retention" || key !== "sessions")))
               .map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>}
           {draft.type === "trend" && <>
-            <label>집계 간격<select value={draft.interval} onChange={event => setDraft({...draft, interval: event.target.value})}>
+            <label>집계 주기<select value={draft.interval} onChange={event => setDraft({...draft, interval: event.target.value})}>
               <option value="day">일별</option><option value="week">주별</option></select></label>
-            <label>분류<select value={draft.dimension ?? ""} onChange={event => setDraft({...draft, dimension: event.target.value || undefined})}>
+            <label>분류 기준<select value={draft.dimension ?? ""} onChange={event => setDraft({...draft, dimension: event.target.value || undefined})}>
               <option value="">전체</option>{Object.entries({...environmentLabels,
                 ...Object.fromEntries([...new Set(shared)].map(key => [key, propertyLabels[key] ?? key]))}).map(([key, label]) =>
                 <option key={key} value={key}>{label}</option>)}</select></label>
           </>}
-          {draft.type === "funnel" && <label>관측 범위<select value={draft.observation} onChange={event => setDraft({...draft, observation: event.target.value})}>
+          {draft.type === "funnel" && <label>첫 단계부터 확인할 범위<select value={draft.observation} onChange={event => setDraft({...draft, observation: event.target.value})}>
             {controls.windows.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>}
           {draft.type === "retention" && <label>재방문 기준<select value={draft.retention} onChange={event => setDraft({...draft, retention: event.target.value})}>
-            {["D1", "D7", "D30", "D7-D30"].map(value => <option key={value} value={value}>{value === "D7-D30" ? "D7~D30 중 한 번 이상" : value + " 당일"}</option>)}</select></label>}
+            {["D1", "D7", "D30", "D7-D30"].map(value => <option key={value} value={value}>
+              {value === "D7-D30" ? "7~30일 사이 한 번 이상 (D7~D30)" : `${value.slice(1)}일 뒤 (${value})`}
+            </option>)}</select></label>}
           <details className="admin-explore-advanced" open={Object.keys(draft.filters).some(key => key !== "platform" && key in environmentLabels && Boolean(draft.filters[key])) || undefined}>
             <summary>기기·유입 필터</summary>
             <div className="admin-stack">
@@ -281,20 +283,20 @@ export function ExplorationPage({query, href, refresh, report}: Props & { report
             </div>
           </details>
           {draft.segments.map((segment, index) => <fieldset className="admin-stack" key={index}>
-            <legend>세그먼트 {index + 1}</legend>
+            <legend>비교 그룹 {index + 1}</legend>
             <StepFields definitions={definitions} step={segment.step} update={step => patchSegment(index, {...segment, step})} />
             <label>최소 행동 횟수<input type="number" min={0} max={500} value={segment.minimumCount}
               onChange={event => patchSegment(index, {...segment, minimumCount: Number(event.target.value)})} /></label>
             <label>최대 행동 횟수<input type="number" min={segment.minimumCount} max={500} value={segment.maximumCount ?? ""}
               onChange={event => patchSegment(index, {...segment, maximumCount: event.target.value ? Number(event.target.value) : undefined})} /></label>
-            {draft.type === "retention" && <label>시작 후 관측 일수<input type="number" min="1" max="30" value={segment.daysFromStart ?? ""}
+            {draft.type === "retention" && <label>첫 이벤트 후 행동을 확인할 일수<input type="number" min="1" max="30" value={segment.daysFromStart ?? ""}
               onChange={event => patchSegment(index, {...segment, daysFromStart: event.target.value ? Number(event.target.value) : undefined})} /></label>}
-            <button type="button" onClick={() => setDraft(value => ({...value, segments: value.segments.filter((_, position) => position !== index)}))}>세그먼트 제거</button>
+            <button type="button" onClick={() => setDraft(value => ({...value, segments: value.segments.filter((_, position) => position !== index)}))}>비교 그룹 빼기</button>
           </fieldset>)}
           {draft.segments.length < 2 && <>
             <button type="button" onClick={() => setDraft(value => ({...value, segments: [...value.segments,
-              {step: defaultStep("travel_created"), minimumCount: 1}]}))}>세그먼트 추가</button>
-            {savedSegments.length > 0 && <label>저장한 세그먼트<select value="" onChange={event => {
+              {step: defaultStep("travel_created"), minimumCount: 1}]}))}>비교 그룹 추가</button>
+            {savedSegments.length > 0 && <label>저장한 비교 그룹<select value="" onChange={event => {
               const group = savedSegments.find(item => item.id === event.target.value)
               if (group) setDraft(value => ({...value, segments: [...value.segments, group.definition]}))
             }}><option value="">선택</option>{savedSegments.filter(item => draft.type === "retention" || !item.definition.daysFromStart)
@@ -302,9 +304,9 @@ export function ExplorationPage({query, href, refresh, report}: Props & { report
           </>}
           {draft.segments.length > 0 && <button type="button" onClick={() => {
             setSaveState({busy: false, error: "", message: ""}); segmentDialog.current?.showModal()
-          }}>세그먼트 1 저장</button>}
+          }}>첫 번째 비교 그룹 저장</button>}
           <button className="admin-primary admin-run-analysis" type="submit" disabled={definitions.length === 0 || resultState.loading}>
-            {resultState.loading ? "분석 중" : "분석 실행"}
+            {resultState.loading ? "분석 중" : "분석하기"}
           </button>
         </form>
       </section>
@@ -312,7 +314,7 @@ export function ExplorationPage({query, href, refresh, report}: Props & { report
         <section className="admin-panel">
           <header><h2>분석 결과</h2><div className="admin-actions">
             <button type="button" onClick={() => {setSaveState({busy: false, error: "", message: ""}); reportDialog.current?.showModal()}}>
-              {report ? "리포트 수정·복제" : "리포트 저장"}
+              {report ? "리포트 수정·복사" : "리포트 저장"}
             </button>
             {snapshot && <button type="button" onClick={() => downloadAnalyticsCsv(snapshot.data, snapshot.applied)}>CSV 다운로드</button>}
           </div></header>
@@ -320,10 +322,10 @@ export function ExplorationPage({query, href, refresh, report}: Props & { report
           {resultState.loading && <p role="status">불러오는 중</p>}
           {resultState.error && <p role="alert">{resultState.error} <button type="button" onClick={() => run()}>다시 시도</button></p>}
           {!snapshot && !resultState.loading && !resultState.error && <div className="admin-empty admin-explore-empty">
-            <p>이벤트와 조건을 선택하면 여기에 분석 결과가 표시돼요.</p>
-            <button type="submit" form="admin-explore-settings" className="admin-primary" disabled={definitions.length === 0}>현재 조건으로 분석</button>
+            <p>분석 조건을 고른 뒤 실행하면 결과를 볼 수 있어요.</p>
+            <button type="submit" form="admin-explore-settings" className="admin-primary" disabled={definitions.length === 0}>이 조건으로 분석하기</button>
           </div>}
-          {snapshot && <p className="admin-small">한국 시간 · {snapshot.data.window.from} ~ {snapshot.data.window.to} · 집계 반영 기준 {instantText(snapshot.data.window.generatedAt)}</p>}
+          {snapshot && <p className="admin-small">{snapshot.data.window.from} ~ {snapshot.data.window.to} · 한국 시간 · 집계 시각 {instantText(snapshot.data.window.generatedAt)}</p>}
         </section>
         {snapshot?.data.sections.map(section => <SectionPanel key={section.key} section={section} href={href}
           previous={snapshot.data.comparison?.sections.find(item => item.key === section.key)} rangeStart={snapshot.data.window.from}
@@ -335,24 +337,24 @@ export function ExplorationPage({query, href, refresh, report}: Props & { report
       <form className="admin-stack" onSubmit={event => {event.preventDefault(); void saveReport(false)}}>
         <label>제목<input value={title} onChange={event => setTitle(event.target.value)} maxLength={120} required /></label>
         <label>기간<select value={recentDays ? "recent" : "fixed"} onChange={event => setRecentDays(event.target.value === "fixed" ? 0 : 30)}>
-          <option value="fixed">선택한 날짜로 고정</option><option value="recent">최근 N일</option></select></label>
-        {recentDays > 0 && <label>최근 일수<input type="number" min="1" max="90" value={recentDays} onChange={event => setRecentDays(Number(event.target.value))} /></label>}
+          <option value="fixed">선택한 날짜로 고정</option><option value="recent">열 때마다 최근 기간 보기</option></select></label>
+        {recentDays > 0 && <label>볼 기간 (일)<input type="number" min="1" max="90" value={recentDays} onChange={event => setRecentDays(Number(event.target.value))} /></label>}
         <label><span><input type="checkbox" checked={pinned} onChange={event => setPinned(event.target.checked)} /> 현황에 고정</span></label>
         {saveState.error && <p role="alert">{saveState.error}</p>}
         <div className="admin-actions">
           <button type="submit" disabled={saveState.busy}>저장</button>
-          {report && <button type="button" disabled={saveState.busy || !title.trim()} onClick={() => void saveReport(true)}>복제하여 저장</button>}
+          {report && <button type="button" disabled={saveState.busy || !title.trim()} onClick={() => void saveReport(true)}>복사본으로 저장</button>}
           <button type="button" disabled={saveState.busy} onClick={() => reportDialog.current?.close()}>닫기</button>
         </div>
       </form>
     </dialog>
     <dialog className="admin-form-dialog" ref={segmentDialog} aria-labelledby="segment-dialog-title">
-      <h2 id="segment-dialog-title">세그먼트 저장</h2>
+      <h2 id="segment-dialog-title">비교 그룹 저장</h2>
       <form className="admin-stack" onSubmit={event => {event.preventDefault(); void saveSegment()}}>
-        <label>저장 위치<select value={selectedSegment} onChange={event => {
+        <label>저장할 그룹<select value={selectedSegment} onChange={event => {
           setSelectedSegment(event.target.value)
           setSegmentTitle(savedSegments.find(item => item.id === event.target.value)?.title ?? "")
-        }}><option value="">새 세그먼트</option>{savedSegments.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
+        }}><option value="">새 비교 그룹</option>{savedSegments.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
         <label>이름<input maxLength={120} required value={segmentTitle} onChange={event => setSegmentTitle(event.target.value)} /></label>
         {saveState.error && <p role="alert">{saveState.error}</p>}
         <div className="admin-actions"><button type="submit" disabled={saveState.busy}>저장</button>
@@ -375,7 +377,7 @@ function StepFields({definitions, step, update}: { definitions: EventDefinition[
       setSelectedProperty(event.target.value)
       update({...step, conditions: {}})
     }}><option value="">전체</option>{properties.map(key => <option value={key} key={key}>{propertyLabels[key] ?? key}</option>)}</select></label>}
-    {property && properties.includes(property) && <label>속성 값<input required maxLength={64} value={step.conditions[property] ?? ""}
+    {property && properties.includes(property) && <label>속성값<input required maxLength={64} value={step.conditions[property] ?? ""}
       onChange={event => update({...step, conditions: event.target.value ? {[property]: event.target.value} : {}})} /></label>}
   </>
 }

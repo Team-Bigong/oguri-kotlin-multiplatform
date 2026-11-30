@@ -31,7 +31,7 @@ export function CommonFilters({ page, query, href }: Props) {
           <button type="button" aria-expanded={custom} aria-controls="admin-custom-range" onClick={() => {
             setDateError("")
             setCustomDraft(custom ? "closed:" + queryKey : queryKey)
-          }}>직접 선택</button>
+          }}>날짜 직접 선택</button>
         </div>
       </div>
       {supportsPlatform && <label className="admin-platform">플랫폼
@@ -42,9 +42,9 @@ export function CommonFilters({ page, query, href }: Props) {
       {page !== "collection" && <label className="admin-compare">
         <input type="checkbox" checked={query.get("comparison") === "true"}
           onChange={event => setQuery(href, { comparison: event.target.checked ? "true" : "" })} />
-        이전 기간 비교
+        직전 기간과 비교
       </label>}
-      {!supportsPlatform && query.has("platform") && <button type="button" onClick={() => setQuery(href, { platform: "" })}>전체 플랫폼으로 전환</button>}
+      {!supportsPlatform && query.has("platform") && <button type="button" onClick={() => setQuery(href, { platform: "" })}>모든 플랫폼 보기</button>}
     </div>
     {custom && <form id="admin-custom-range" key={dates.from + dates.to} className="admin-filters admin-custom-range" onSubmit={event => {
       event.preventDefault()
@@ -53,7 +53,7 @@ export function CommonFilters({ page, query, href }: Props) {
       const to = String(values.get("to"))
       const duration = (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1
       if (duration < 1 || duration > 90) {
-        setDateError("시작일과 종료일을 최대 90일 범위로 선택해 주세요.")
+        setDateError(duration < 1 ? "종료일은 시작일과 같거나 늦어야 해요." : "한 번에 최대 90일까지 볼 수 있어요. 기간을 줄여 주세요.")
         return
       }
       setDateError("")
@@ -79,7 +79,7 @@ export function DetailFilters({ page, query, href, definitions = [] }: Props) {
   if (page === "travel" || page === "recommendations") {
     return <div className="admin-filters">
       {select("entry", "진입 경로", [["", "전체"], ...(page === "travel" ? [["DIRECT", "직접 생성"] as [string, string]] : []),
-        ["CITY", "도시 추천"], ["PERIOD", "기간 추천"], ...(page === "travel" ? [["UNKNOWN", "추천 상세 출처 미상"] as [string, string]] : [])])}
+        ["CITY", "도시 추천"], ["PERIOD", "기간 추천"], ...(page === "travel" ? [["UNKNOWN", "추천 상세 (출처 미상)"] as [string, string]] : [])])}
       {(query.has("destination") || query.has("period")) && <button type="button" onClick={() => setQuery(href, { destination: "", period: "" })}>여행지·기간 필터 해제</button>}
     </div>
   }
@@ -99,19 +99,19 @@ export function DetailFilters({ page, query, href, definitions = [] }: Props) {
       <datalist id="analytics-event-catalog">{definitions.map(item => <option key={item.name} value={item.label} label={item.name} />)}</datalist></label>
       {select("property", "이벤트 속성", [["", "전체"], ...(eventDefinition?.properties ?? []).map((key): [string, string] => [key, propertyLabels[key] ?? key])])}
       <a href={href("/admin/analytics/explore?" + new URLSearchParams({ event: selectedEvent, ...(property ? { property, value: query.get("value") ?? "" } : {}),
-        ...Object.fromEntries([...query].filter(([key]) => key in environmentLabels)) }))} onClick={interceptAdminLink}>탐색에서 열기</a>
+        ...Object.fromEntries([...query].filter(([key]) => key in environmentLabels)) }))} onClick={interceptAdminLink}>탐색 분석에서 열기</a>
     </div>}
     <div className="admin-detail-tools">
-      {select("dimension", "분류", [["", page === "users" ? "기기 모델" : "선택한 이벤트 속성"],
+      {select("dimension", "분류 기준", [["", page === "users" ? "기기 모델 (기본값)" : "선택한 이벤트 속성"],
         ...Object.entries(environmentLabels).filter(([key]) => page === "users" ? ["osVersion", "deviceManufacturer", "deviceModel"].includes(key) : key !== "campaign")])}
       <details className="admin-detail-filters" open={activeFields.length > 0 || hasValue || undefined}>
-        <summary>기기·버전 필터{activeFields.length > 0 ? ` (${activeFields.length})` : ""}</summary>
+        <summary>{page === "events" ? "기기·속성 필터" : "기기·버전 필터"}{activeFields.length > 0 ? ` (${activeFields.length})` : ""}</summary>
         <form className="admin-filters admin-advanced-form" key={inputKey} onSubmit={event => {
           event.preventDefault()
           setQuery(href, Object.fromEntries([...new FormData(event.currentTarget)].map(([key, value]) => [key, String(value).trim()])))
         }}>
           {fields.map(([name, label]) => textField(name, label))}
-          {hasValue && textField("value", "속성 값")}
+          {hasValue && textField("value", "속성값")}
           <div className="admin-actions">
             <button type="submit" className="admin-primary">필터 적용</button>
             {(activeFields.length > 0 || query.has("value")) && <button type="button" onClick={() =>
@@ -127,11 +127,11 @@ export function DetailFilters({ page, query, href, definitions = [] }: Props) {
 export function ActivityControls({ query, href }: Pick<Props, "query" | "href">) {
   const subject = query.get("subject") === "installations" ? "installations" : "members"
   return <div className="admin-activity-controls">
-    <div className="admin-segments" role="group" aria-label="활성 구분">
+    <div className="admin-segments" role="group" aria-label="활동 집계 대상">
       <button type="button" aria-pressed={subject === "members"} onClick={() => setQuery(href, { subject: "" })}>회원 계정</button>
       <button type="button" aria-pressed={subject === "installations"} onClick={() => setQuery(href, { subject: "installations" })}>비회원 설치</button>
     </div>
-    <label className="admin-activity-window"><span className="admin-visually-hidden">활성 집계 범위</span>
+    <label className="admin-activity-window"><span className="admin-visually-hidden">날짜별 활동 집계 기간</span>
       <select value={query.get("activityWindow") ?? "1"} onChange={event => setQuery(href, { activityWindow: event.target.value })}>
         <option value="1">일간 활성</option><option value="7">7일 활성</option><option value="30">30일 활성</option>
       </select>

@@ -30,6 +30,11 @@ export class ApiError extends Error {
   }
 }
 
+export function adminErrorText(error: unknown, fallback: string): string {
+  if (!(error instanceof Error) || (error instanceof ApiError && error.status >= 500)) return fallback
+  return /[가-힣]/.test(error.message) ? error.message : fallback
+}
+
 const request = async <TResponse>(
   path: string,
   options: RequestInit = {},
@@ -57,12 +62,13 @@ const request = async <TResponse>(
     }
     let reason: string | undefined
     try {
-      const error = JSON.parse(errorBody) as { message?: string, detail?: string }
-      reason = error.detail ?? error.message
+      const error = JSON.parse(errorBody) as { message?: unknown, detail?: unknown } | null
+      const detail = error?.detail ?? error?.message
+      reason = typeof detail === "string" ? detail : undefined
     } catch {
       // HTTP errors can originate from a proxy without a JSON body.
     }
-    throw new ApiError(response.status, reason ?? `요청을 처리하지 못했습니다. (${response.status})`)
+    throw new ApiError(response.status, reason ?? `HTTP ${response.status}`)
   }
 
   if (response.status === 204) {

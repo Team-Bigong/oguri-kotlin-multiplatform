@@ -33,7 +33,7 @@ export const MembersSection = ({
   onResetMemberForm
 }: MembersSectionProps): React.JSX.Element => {
   return (
-    <AdminManagementWorkspace entity="사용자" searchLabel="ID·닉네임 검색" search={memberListSearchKeyword}
+    <AdminManagementWorkspace entity="사용자" searchLabel="ID나 닉네임으로 검색" search={memberListSearchKeyword}
       onSearch={setMemberListSearchKeyword} items={filteredMembers} totalCount={totalCount}
       selectedItem={selectedItem} onReset={onResetMemberForm} onDelete={onDeleteMember}
         title={member => member.nickname || member.id}
@@ -62,7 +62,7 @@ export const MembersSection = ({
 
           <div className="admin-field-grid">
             <LabelInput
-              label="선호 연차"
+              label="선호하는 연차 일수"
               keyboardType="numeric"
               value={memberFormState.preferredDayOff}
               onChangeText={(value) => setMemberFormState((previousState) => ({ ...previousState, preferredDayOff: value }))}
@@ -87,8 +87,8 @@ export const MembersSection = ({
           </label>
 
           <View style={styles.rowButtonContainer}>
-            <ActionButton label={memberFormState.selectedId == null ? "사용자 생성" : "사용자 수정"} onPress={onSubmitMember} />
-            <ActionButton label="폼 초기화" variant="secondary" onPress={onResetMemberForm} />
+            <ActionButton label={memberFormState.selectedId == null ? "사용자 등록" : "변경 사항 저장"} onPress={onSubmitMember} />
+            <ActionButton label="입력 초기화" variant="secondary" onPress={onResetMemberForm} />
           </View>
         </View>
     </AdminManagementWorkspace>

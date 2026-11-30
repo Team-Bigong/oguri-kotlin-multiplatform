@@ -1,3 +1,5 @@
+import { analyticsSectionText, analyticsUnitText } from "./analyticsCopy"
+
 export type Cell = string | number | null
 export type EventDefinition = { name: string, label: string, origin: string, properties: string[], countsAsActivity: boolean }
 export type AnalyticsWindow = { from: string, to: string, generatedAt: string }
@@ -28,7 +30,7 @@ export type Campaign = { code: string, name: string, source: string, medium: str
 
 export const endpoint = "/api/admin/v1/analytics"
 export const statusLabel: Record<string, string> = {
-  uncollected: "수집 시작 전", partial: "일부 기간 미수집", pending: "관측 중", empty: "대상 없음", unavailable: "데이터 미제공", insufficient: "관측 부족", failed: "조회 실패",
+  uncollected: "수집 시작 전", partial: "일부 날짜는 수집 시작 전", pending: "관측 중", empty: "대상 없음", unavailable: "제공된 데이터 없음", insufficient: "판단할 기록 부족", failed: "조회 실패",
 }
 export const environmentLabels: Record<string, string> = {
   platform: "플랫폼", appVersion: "앱 버전", osVersion: "OS 버전", deviceManufacturer: "제조사", deviceModel: "기기 모델", campaign: "캠페인",
@@ -37,7 +39,7 @@ export const propertyLabels: Record<string, string> = {
   rank: "추천 순위", ad_index: "광고 위치", ad_platform: "광고 플랫폼", place_id: "여행지 ID",
   experience_id: "체험 ID", leave_days: "연차 일수", period_id: "추천 카드 순번", recommendation_period_key: "추천 기간",
   photo_index: "사진 순번", share_type: "공유 유형", screen: "화면", page: "페이지", store: "스토어",
-  entry_type: "앱 진입 유형", duration_millis: "관측 이용시간(ms)", entry_source: "여행 진입 경로", recommendation_source: "추천 상세",
+  entry_type: "앱 진입 유형", duration_millis: "기록된 이용 시간 (ms)", entry_source: "여행 진입 경로", recommendation_source: "추천 상세",
 }
 export const typeLabels: Record<string, string> = { trend: "추이", funnel: "퍼널", retention: "재방문", path: "행동 경로" }
 export const numberText = (value: number) => new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 1 }).format(value)
@@ -61,7 +63,7 @@ export const requestQuery = (query: URLSearchParams) => {
 }
 export const showCell = (value: Cell, unit?: string | null, state?: string) => {
   if (value == null) return state ? statusLabel[state] ?? "—" : "—"
-  if (typeof value === "number") return numberText(value) + (unit ?? "")
+  if (typeof value === "number") return numberText(value) + analyticsUnitText(unit)
   if (/^\d{4}-\d{2}-\d{2}T/.test(value) && !Number.isNaN(Date.parse(value))) return instantText(value)
   return value
 }
@@ -78,9 +80,10 @@ export function downloadAnalyticsCsv(dashboard: Dashboard, definition: Explorati
   ]
   const append = (result: Dashboard, label: string) => {
     rows.push([], [label, result.window.from, result.window.to])
-    for (const section of result.sections) {
+    for (const source of result.sections) {
+      const section = analyticsSectionText(source)
       rows.push([], [section.title, section.source, section.note ?? ""],
-        section.columns.map(column => column.label + (column.unit ? ` (${column.unit})` : "")).concat("상태"),
+        section.columns.map(column => column.label + (column.unit ? ` (${analyticsUnitText(column.unit)})` : "")).concat("상태"),
         ...section.rows.map(row => [...row.cells, statusLabel[row.status ?? ""] ?? ""]))
     }
   }

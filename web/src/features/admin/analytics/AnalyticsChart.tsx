@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react"
 import type { PointerEvent } from "react"
 import { AdminIcon } from "../components/AdminIcon"
+import { analyticsUnitText } from "./analyticsCopy"
 import { numberText, showCell, statusLabel } from "./analyticsModel"
 import type { Row, Section } from "./analyticsModel"
 
@@ -159,12 +160,12 @@ export function TimelineChart({ current, prior, title, holidays }: {
         </span>)}
       </div>}
       <div className="admin-chart-date">
-        <button type="button" aria-label="이전 데이터" disabled={active === 0} onClick={() => move(-1)}><AdminIcon name="previous" size={15} /></button>
+        <button type="button" aria-label="이전 시점" disabled={active === 0} onClick={() => move(-1)}><AdminIcon name="previous" size={15} /></button>
         <span>{showCell(date)}{holiday && <small>{holiday}</small>}</span>
-        <button type="button" aria-label="다음 데이터" disabled={active === count - 1} onClick={() => move(1)}><AdminIcon name="next" size={15} /></button>
+        <button type="button" aria-label="다음 시점" disabled={active === count - 1} onClick={() => move(1)}><AdminIcon name="next" size={15} /></button>
       </div>
     </div>
-    <div className="admin-chart-frame" ref={frame} tabIndex={0} role="group" aria-label="차트 읽기. 좌우 방향키로 시점 이동"
+    <div className="admin-chart-frame" ref={frame} tabIndex={0} role="group" aria-label="차트. 좌우 방향키로 시점을 옮겨 보세요"
       onKeyDown={event => {
         if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return
         event.preventDefault()
@@ -197,12 +198,12 @@ export function TimelineChart({ current, prior, title, holidays }: {
       {showCell(date)} {holiday} {current.series.map(series => series.label + " " + showCell(series.values[active] ?? null, series.unit)).join(" · ")}
     </output>
     <figcaption className="admin-chart-caption">
-      {units.length === 1 && <span>단위 {units[0]}</span>}
+      {units.length === 1 && <span>단위 {analyticsUnitText(units[0])}</span>}
       {alignedPrior && <div><span className="admin-chart-comparison-key" />직전 기간 {showCell(alignedPrior.dates[active])}
         {" · "}{alignedPrior.series.map(series => `${isSingle ? "" : series.label + " "}${showCell(series.values[active] ?? null, series.unit)}`).join(" · ")}
       </div>}
       {prior && !alignedPrior && <span>직전 기간 값은 표에서 확인할 수 있어요.</span>}
-      {isSingle && firstSeries.values[active] == null && <span>관측값 없음</span>}
+      {isSingle && firstSeries.values[active] == null && <span>이 시점에 집계된 값이 없어요.</span>}
     </figcaption>
   </figure>
 }
