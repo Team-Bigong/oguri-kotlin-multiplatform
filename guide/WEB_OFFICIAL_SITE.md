@@ -3,24 +3,19 @@
 ## 목적
 - 오구리 공식 웹(`/`)에서 앱 핵심 가치를 빠르게 전달하고 스토어 설치로 자연스럽게 전환한다.
 - 앱 내 UX 라이팅 톤(`...해볼까요?`, 부담 없는 제안형)을 웹에서도 일관되게 사용한다.
-- 공식 사이트와 어드민이 React 진입점을 공유한다. `/trip-invite/`는 앱 열기·설치를 안내하는 별도 HTML 진입점이다. [초대 배포 안내](../web/README.md#여행-초대-링크-배포)
+- 공식 사이트와 어드민이 HTML 진입점을 공유한다. `/trip-invite/`는 앱 열기·설치를 안내하는 별도 HTML 진입점이다. [초대 배포 안내](../web/README.md#여행-초대-링크-배포)
 
 ## 현재 구조
-- 라우팅 분기: `web/src/App.tsx`, `web/src/features/routing/pathResolver.ts`
+- 공식 홈 시안의 HTML·CSS·애니메이션은 `web/index.html`의 `#official-home`에 둔다.
+- `web/src/main.ts`에서 공식 홈을 표시하거나 어드민의 React 진입점을 불러온다. 경로 판정은 `web/src/features/routing/pathResolver.ts`가 맡는다.
 - 여행 초대: [trip-invite/index.html](../web/trip-invite/index.html), [travelInviteModel.ts](../web/src/features/routing/travelInviteModel.ts)
-- 공식 홈: `web/src/features/official/OfficialHomePage.tsx`
-- 스토어 버튼: `web/src/features/official/components/StoreButtons.tsx`
-- 문구/링크 데이터: `web/src/features/official/data/officialContent.ts`
-- 스타일: `web/src/features/official/official.css`
 
 ## 반영된 화면 구성
-- Sticky Navigation: 브랜드 + 섹션 앵커 + 스토어 CTA
-- Dark Hero: 대형 카피 + 이중 디바이스 비주얼
-- Highlight Band: 핵심 메시지 강조
-- Feature Grid: 3단계 핵심 기능
-- Preview Section: 앱 화면 카드 3개
-- FAQ: `details/summary` 기반 아코디언
-- Final CTA + Footer
+- 고정 내비게이션과 앱 받기 링크
+- 메인 문구, 스토어 버튼, 연차 조합 애니메이션
+- 앱 홈 화면을 담은 다크 패널
+- 연차 조합, 여행 동선, 추천 여행지, 저장 기능 소개
+- FAQ, 앱 설치 안내, 푸터
 
 ## UX 라이팅 기준
 - 참고 문자열 리소스:
@@ -36,17 +31,16 @@
 - 공식 웹은 아래 환경변수를 읽는다.
   - `VITE_PLAY_STORE_URL`
   - `VITE_APP_STORE_URL`
-- 값이 없으면 코드의 실제 스토어 상세 페이지 URL로 fallback 된다.
-- 현재 Google Play fallback은 `com.bigong.oguri` package 상세 페이지이다.
-- 현재 App Store fallback은 오구리 App Store 상세 페이지이다.
-- 코드 위치: `web/src/config/env.ts`, `web/src/features/official/data/officialContent.ts`
+- 값이 비어 있으면 시안 HTML에 적힌 스토어 상세 페이지 주소를 사용한다.
+- 공식 홈의 스토어 클릭과 캠페인 링크 연결은 `web/src/main.ts`와 `web/src/features/acquisition/websiteAnalytics.ts`에서 처리한다.
 
-## 환경 변수 주의
-- `web/src/config/env.ts`는 `VITE_API_BASE_URL`과 Firebase 관련 필수 env도 함께 검증한다.
-- 공식 웹만 열더라도 현재 구조상 필수 env가 비어 있으면 앱 초기화가 실패할 수 있다.
-- Render 배포 환경에는 공식 웹/어드민 웹에서 쓰는 env를 모두 설정한다.
+## 환경 변수
+- 공식 홈은 Firebase 설정 없이 표시된다. 유입 이벤트 수집에는 `VITE_API_BASE_URL`이 필요하다.
+- 어드민에는 [웹 환경 변수](WEB_ADMIN_SETUP.md#웹-변수)를 설정한다.
 
 ## 홍보 에셋 교체 경로
+시안은 아래 로고·화면 이미지의 공식 웹 주소를 사용한다. 캐릭터 이미지 3개와 여행 동선 목업은 HTML에 포함되어 있다.
+
 - `web/public/assets/official/screenshots/home-screen.png`
 - `web/public/assets/official/screenshots/calendar-screen.png`
 - `web/public/assets/official/screenshots/my-page-screen.png`
@@ -61,7 +55,7 @@
 - 건의하기: Google Form
 - 서비스 이용약관: Notion
 - 개인정보 처리방침: Notion
-- 링크 상수는 `web/src/features/official/data/officialContent.ts`에 둔다.
+- 링크는 `web/index.html`의 푸터에 둔다.
 
 ## 운영 체크리스트
 - 실제 스토어 상세 페이지 URL로 `VITE_PLAY_STORE_URL`, `VITE_APP_STORE_URL` 설정
