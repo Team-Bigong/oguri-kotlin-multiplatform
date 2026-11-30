@@ -45,10 +45,10 @@ export const AdminCropModal = ({
     <View style={styles.cropModalBackdrop}>
       <View style={styles.cropModalCard}>
         <Text style={styles.cropModalTitle}>
-          {cropSessionState.targetType === "destination" ? "장소 사진 크롭" : "체험 썸네일 크롭"}
+          {cropSessionState.targetType === "destination" ? "장소 사진 자르기" : "체험 썸네일 자르기"}
         </Text>
         <Text style={styles.helperText}>
-          {cropSessionState.currentIndex + 1} / {cropSessionState.queueItems.length} · 사각형 내부만 저장됩니다.
+          {cropSessionState.currentIndex + 1} / {cropSessionState.queueItems.length} · 사각형 안에 있는 부분만 저장해요.
         </Text>
         <div
           style={{
@@ -59,7 +59,7 @@ export const AdminCropModal = ({
         >
           <img
             src={cropSessionItem.previewUrl}
-            alt="crop-preview"
+            alt="자르기 미리 보기"
             draggable={false}
             style={htmlCropBaseImageStyle}
           />
@@ -130,14 +130,14 @@ export const AdminCropModal = ({
           </div>
         </div>
         <Text style={styles.helperText}>
-          파랑/민트 가이드는 참고용입니다. 크롭 사각형은 자유 비율로 이동·조절할 수 있습니다.
+          기준선은 권장 비율이에요. 사각형을 옮기거나 원하는 비율로 크기를 조절할 수도 있어요.
         </Text>
         <View style={styles.rowButtonContainer}>
-          <ActionButton label="초기화" variant="secondary" onPress={onResetCropArea} />
+          <ActionButton label="자르기 영역 초기화" variant="secondary" onPress={onResetCropArea} />
         </View>
         <View style={styles.rowButtonContainer}>
           <ActionButton label="취소" variant="secondary" onPress={onClose} />
-          <ActionButton label={cropSessionState.isProcessing ? "처리 중..." : "크롭 적용"} onPress={onApply} />
+          <ActionButton label={cropSessionState.isProcessing ? "이미지 처리 중" : "자른 이미지 올리기"} onPress={onApply} />
         </View>
       </View>
     </View>

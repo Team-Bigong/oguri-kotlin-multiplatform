@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { adminErrorText } from "../../../lib/apiClient"
 import { cropAndCompressImage } from "../../../lib/imageProcessing"
 import { deleteImageFromFirebaseStorageByUrl, uploadImageToFirebaseStorage } from "../../../lib/firebase"
 import {
@@ -226,13 +227,13 @@ export const useDestinationImageCrop = ({
         isProcessing: false
       })
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "이미지 크롭 준비에 실패했습니다.")
+      setErrorMessage(adminErrorText(error, "이미지를 열지 못했어요. 파일을 다시 선택해 주세요."))
     }
   }, [setErrorMessage, setNoticeMessage])
 
   const uploadCroppedDestinationImage = useCallback(async (binary: Blob): Promise<void> => {
-    const countryPathSegment = validateStoragePathSegment(destinationFormState.storageCountrySlug, "Storage 국가 경로")
-    const cityPathSegment = validateStoragePathSegment(destinationFormState.storageCitySlug, "Storage 도시 경로")
+    const countryPathSegment = validateStoragePathSegment(destinationFormState.storageCountrySlug, "사진 저장 경로 (국가)")
+    const cityPathSegment = validateStoragePathSegment(destinationFormState.storageCitySlug, "사진 저장 경로 (도시)")
     const currentMaximumImageSequenceNumber = destinationFormState.images.reduce(
       (maximumSequenceNumber, image) => {
         const parsedSequenceNumber = parseImageSequenceNumberFromImageUrl(image.imageUrl)
@@ -267,8 +268,8 @@ export const useDestinationImageCrop = ({
     destinationImageIndex: number,
     binary: Blob
   ): Promise<void> => {
-    const countryPathSegment = validateStoragePathSegment(destinationFormState.storageCountrySlug, "Storage 국가 경로")
-    const cityPathSegment = validateStoragePathSegment(destinationFormState.storageCitySlug, "Storage 도시 경로")
+    const countryPathSegment = validateStoragePathSegment(destinationFormState.storageCountrySlug, "사진 저장 경로 (국가)")
+    const cityPathSegment = validateStoragePathSegment(destinationFormState.storageCitySlug, "사진 저장 경로 (도시)")
     const currentMaximumImageSequenceNumber = destinationFormState.images.reduce(
       (maximumSequenceNumber, image) => {
         const parsedSequenceNumber = parseImageSequenceNumberFromImageUrl(image.imageUrl)
@@ -309,8 +310,8 @@ export const useDestinationImageCrop = ({
     experienceIndex: number,
     binary: Blob
   ): Promise<void> => {
-    const countryPathSegment = validateStoragePathSegment(destinationFormState.storageCountrySlug, "Storage 국가 경로")
-    const cityPathSegment = validateStoragePathSegment(destinationFormState.storageCitySlug, "Storage 도시 경로")
+    const countryPathSegment = validateStoragePathSegment(destinationFormState.storageCountrySlug, "사진 저장 경로 (국가)")
+    const cityPathSegment = validateStoragePathSegment(destinationFormState.storageCitySlug, "사진 저장 경로 (도시)")
 
     const currentMaximumExperienceSequenceNumber = destinationFormState.experiences.reduce(
       (maximumSequenceNumber, experience) => {
@@ -382,7 +383,7 @@ export const useDestinationImageCrop = ({
         if (cropSessionState.applyMode === "replace") {
           const destinationImageIndex = cropSessionState.destinationImageIndex
           if (destinationImageIndex == null) {
-            throw new Error("수정할 장소 사진 인덱스를 확인할 수 없습니다.")
+            throw new Error("편집할 장소 사진을 찾지 못했어요. 사진을 다시 선택해 주세요.")
           }
           await replaceCroppedDestinationImage(destinationImageIndex, croppedBinary)
         } else {
@@ -392,7 +393,7 @@ export const useDestinationImageCrop = ({
       } else {
         const experienceIndex = cropSessionState.experienceIndex
         if (experienceIndex == null) {
-          throw new Error("체험 인덱스를 확인할 수 없습니다.")
+          throw new Error("썸네일을 올릴 체험을 찾지 못했어요. 체험 목록을 확인해 주세요.")
         }
         setUploadingExperienceIndexes((previousIndexes) => {
           if (previousIndexes.includes(experienceIndex)) {
@@ -425,13 +426,13 @@ export const useDestinationImageCrop = ({
       } else {
         closeCropSession(cropSessionState)
         if (cropSessionState.targetType === "destination") {
-          setNoticeMessage("장소 사진 업로드가 완료되었습니다.")
+          setNoticeMessage("장소 사진을 올렸어요.")
         } else {
-          setNoticeMessage("체험 썸네일 업로드가 완료되었습니다.")
+          setNoticeMessage("체험 썸네일을 올렸어요.")
         }
       }
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "이미지 업로드에 실패했습니다.")
+      setErrorMessage(adminErrorText(error, "이미지를 올리지 못했어요. 다시 시도해 주세요."))
       setCropSessionState((previousSession) => previousSession == null ? null : { ...previousSession, isProcessing: false })
     } finally {
       endUploadTask()

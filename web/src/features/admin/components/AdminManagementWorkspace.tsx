@@ -75,7 +75,7 @@ export function AdminManagementWorkspace<Item extends RecordItem>({
             <AdminIcon name="next" size={15} />
           </button>
         </li>)}
-      </ul> : <div className="admin-empty"><p>{search.trim() ? "검색어와 일치하는 항목이 없어요." : `등록된 ${entity} 항목이 없어요.`}</p></div>}
+      </ul> : <div className="admin-empty"><p>{search.trim() ? "검색 결과가 없어요. 다른 검색어를 입력해 보세요." : "아직 등록된 항목이 없어요."}</p></div>}
     </section>
     <section className="admin-panel admin-editor" ref={editor} data-open={open} tabIndex={-1}
       aria-labelledby={editorTitle} aria-busy={busy}>
@@ -87,7 +87,7 @@ export function AdminManagementWorkspace<Item extends RecordItem>({
           <button className="admin-mobile-editor-close" type="button" onClick={closeEditor}>목록으로</button>
         </div>
       </header>
-      {busy ? <div role="status" className="admin-empty"><p>{operation === "deleting" ? "삭제하는 중" : "편집할 항목을 불러오는 중"}</p></div> : children}
+      {busy ? <div role="status" className="admin-empty"><p>{operation === "deleting" ? "항목을 삭제하는 중" : "선택한 항목을 불러오는 중"}</p></div> : children}
     </section>
     <dialog className="admin-form-dialog" ref={confirmation} aria-labelledby={confirmHeading} aria-describedby={confirmTarget}>
       <h2 id={confirmHeading}>{entity} 삭제</h2>
