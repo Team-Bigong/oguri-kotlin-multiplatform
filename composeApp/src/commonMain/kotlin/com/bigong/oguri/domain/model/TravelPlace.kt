@@ -51,6 +51,12 @@ data class TravelPlace(
     val coordinates: TravelCoordinates?,
     val attributions: List<TravelPlaceAttribution>,
     val suggestedCategory: TravelVisitCategory? = null,
+    val photo: TravelPlacePhoto? = null,
+)
+
+data class TravelPlacePhoto(
+    val resourceName: String,
+    val attributions: List<TravelPlaceAttribution>,
 )
 
 data class TravelPlaceAttribution(

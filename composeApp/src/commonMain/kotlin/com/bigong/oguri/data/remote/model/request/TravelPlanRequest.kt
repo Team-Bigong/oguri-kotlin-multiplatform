@@ -96,7 +96,11 @@ internal data class TravelPlaceSearchRequest(
     val query: String,
     val language: String,
     val city: String? = null,
+    val includePhoto: Boolean = false,
 )
+
+@Serializable
+internal data class TravelPlacePhotoRequest(val resourceName: String)
 
 @Serializable
 internal data class TravelCityTimeZoneRequest(
