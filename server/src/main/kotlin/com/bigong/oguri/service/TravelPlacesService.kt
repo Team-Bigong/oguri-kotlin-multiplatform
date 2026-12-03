@@ -28,13 +28,24 @@ class TravelPlacesService(
         query: String,
         language: String,
         selectedCity: String? = null,
+        includePhoto: Boolean = false,
     ): List<TravelPlaceResponse> {
         val trimmed = query.trim()
         require(trimmed.length in 2..120)
         val city = plans.cityForPlaces(memberId, tripId, selectedCity)
         reserve(memberId, 1, TravelPlacesOperation.SEARCH)
         val textQuery = if (city.center == null) "$trimmed ${city.label}" else trimmed
-        return googleCall { google.search(textQuery, supportedLanguage(language), city.center) }
+        return googleCall { google.search(textQuery, supportedLanguage(language), city.center, includePhoto) }
+    }
+
+    fun photoUrl(
+        memberId: String,
+        tripId: UUID,
+        resourceName: String,
+    ): String? {
+        plans.requirePlaceSearchAccess(memberId, tripId)
+        reserve(memberId, 1, TravelPlacesOperation.PHOTO)
+        return googleCall { google.photoUrl(resourceName) }
     }
 
     private fun <Result> googleCall(block: () -> Result): Result =

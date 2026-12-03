@@ -163,6 +163,12 @@ class TravelPlanService(
     }
 
     @Transactional
+    internal fun requirePlaceSearchAccess(memberId: String, planId: UUID) {
+        requireMember(memberId)
+        accessiblePlan(memberId, planId)
+    }
+
+    @Transactional
     fun placeIdsForDay(
         memberId: String,
         planId: UUID,

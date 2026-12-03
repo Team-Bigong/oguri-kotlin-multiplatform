@@ -9,6 +9,7 @@ import com.bigong.oguri.dto.request.CreateTravelPlanRequest
 import com.bigong.oguri.dto.request.RecordTravelPlanViewRequest
 import com.bigong.oguri.dto.request.TravelPlanCommand
 import com.bigong.oguri.dto.response.TravelDayPlacesResponse
+import com.bigong.oguri.dto.response.TravelPlacePhotoMediaResponse
 import com.bigong.oguri.dto.response.TravelPlaceResponse
 import com.bigong.oguri.dto.response.TravelPlanErrorResponse
 import com.bigong.oguri.dto.response.TravelPlanResponse
@@ -129,8 +130,19 @@ class TravelPlanController(
         @RequestBody body: TravelPlaceSearchRequest,
     ): ResponseEntity<List<TravelPlaceResponse>> =
         ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(
-            travelPlacesService.search(request.resolveMemberId(), tripId, body.query, body.language, body.city),
+            travelPlacesService.search(request.resolveMemberId(), tripId, body.query, body.language, body.city, body.includePhoto),
         )
+
+    @PostMapping("/{tripId}/places/photo")
+    fun placePhoto(
+        request: HttpServletRequest,
+        @PathVariable tripId: UUID,
+        @RequestBody body: TravelPlacePhotoRequest,
+    ): ResponseEntity<TravelPlacePhotoMediaResponse> {
+        val imageUrl = travelPlacesService.photoUrl(request.resolveMemberId(), tripId, body.resourceName)
+            ?: return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build()
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(TravelPlacePhotoMediaResponse(imageUrl))
+    }
 
     @GetMapping("/{tripId}/days/{dayNumber}/places")
     fun dayPlaces(
@@ -189,7 +201,11 @@ data class TravelPlaceSearchRequest(
     val query: String,
     val language: String,
     val city: String? = null,
+    val includePhoto: Boolean = false,
 )
+
+@JvmRecord
+data class TravelPlacePhotoRequest(val resourceName: String)
 
 @JvmRecord
 data class TravelPlaceBatchRequest(
