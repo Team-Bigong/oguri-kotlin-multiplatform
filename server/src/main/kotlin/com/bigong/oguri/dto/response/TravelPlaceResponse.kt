@@ -12,7 +12,16 @@ data class TravelPlaceResponse(
     val attributions: List<TravelPlaceAttribution>,
     @get:JsonInclude(JsonInclude.Include.NON_NULL)
     val suggestedCategory: TravelVisitCategory? = null,
+    @get:JsonInclude(JsonInclude.Include.NON_NULL)
+    val photo: TravelPlacePhotoResponse? = null,
 )
+
+data class TravelPlacePhotoResponse(
+    val resourceName: String,
+    val attributions: List<TravelPlaceAttribution>,
+)
+
+data class TravelPlacePhotoMediaResponse(val imageUrl: String)
 
 data class TravelPlaceAttribution(
     val provider: String,
