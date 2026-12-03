@@ -165,10 +165,10 @@ export const parseFirebaseObjectPathFromImageUrl = (imageUrl: string): string | 
 export const validateStoragePathSegment = (value: string, label: string): string => {
   const trimmedValue = value.trim()
   if (trimmedValue.length === 0) {
-    throw new Error(`${label}를 입력해주세요.`)
+    throw new Error(`${label} 항목을 입력해 주세요.`)
   }
   if (!storagePathSegmentPattern.test(trimmedValue)) {
-    throw new Error(`${label}는 영문 소문자, 숫자, 하이픈(-)만 사용할 수 있습니다.`)
+    throw new Error(`${label}에는 영문 소문자나 숫자를 쓰고 그 사이에 하이픈(-)을 하나씩 넣을 수도 있어요.`)
   }
   return trimmedValue
 }
@@ -231,7 +231,7 @@ export const createFileFromImageUrl = async (imageUrl: string): Promise<File> =>
     const fileName = `crop-source-${Date.now()}.jpg`
     return new File([binary], fileName, { type: fileType })
   } catch (firebaseSdkError) {
-    throw new Error("Firebase에서 이미지를 가져오지 못했습니다. 잠시 후 다시 시도해주세요.")
+    throw new Error("Firebase에서 이미지를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.")
   }
 }
 

@@ -59,7 +59,7 @@ export const DestinationsSection = ({
   onDeleteDestination
 }: DestinationsSectionProps): React.JSX.Element => {
   return (
-    <AdminManagementWorkspace entity="장소" searchLabel="국가·도시·요약 검색" search={destinationListSearchKeyword}
+    <AdminManagementWorkspace entity="장소" searchLabel="국가, 도시 또는 요약으로 검색" search={destinationListSearchKeyword}
       onSearch={setDestinationListSearchKeyword} items={filteredDestinations} totalCount={totalCount}
       selectedItem={selectedItem} locked={uploadingDestinationImageCount > 0 || uploadingExperienceIndexes.length > 0} onReset={onResetDestinationForm} onDelete={onDeleteDestination}
         title={destination => destination.name}
@@ -81,7 +81,7 @@ export const DestinationsSection = ({
                 }))
               }}
               style={htmlFieldStyle}
-              placeholder="국가명 입력 또는 선택"
+              placeholder="국가 이름을 입력하거나 목록에서 선택"
             />
             <datalist id="admin-country-options">
               {countries.map((country) => (
@@ -91,7 +91,7 @@ export const DestinationsSection = ({
           </View>
 
           <View style={styles.row}>
-            <Text style={styles.fieldLabel}>Storage 국가 경로</Text>
+            <Text style={styles.fieldLabel}>사진 저장 경로 (국가)</Text>
             <input
               list="admin-storage-country-options"
               value={destinationFormState.storageCountrySlug}
@@ -117,7 +117,7 @@ export const DestinationsSection = ({
           </View>
 
           <View style={styles.row}>
-            <Text style={styles.fieldLabel}>Storage 도시 경로</Text>
+            <Text style={styles.fieldLabel}>사진 저장 경로 (도시)</Text>
             <input
               list="admin-storage-city-options"
               value={destinationFormState.storageCitySlug}
@@ -138,7 +138,7 @@ export const DestinationsSection = ({
           </View>
 
           <LabelInput
-            label="도시명"
+            label="도시 이름"
             value={destinationFormState.name}
             onChangeText={(value) => setDestinationFormState((previousState) => ({ ...previousState, name: value }))}
           />
@@ -157,13 +157,13 @@ export const DestinationsSection = ({
 
           <div className="admin-field-grid">
             <LabelInput
-              label="추천 시작 월 1"
+              label="추천 기간 1 시작 월"
               value={destinationFormState.recommendStartMonth1}
               keyboardType="numeric"
               onChangeText={(value) => setDestinationFormState((previousState) => ({ ...previousState, recommendStartMonth1: value }))}
             />
             <LabelInput
-              label="추천 종료 월 1"
+              label="추천 기간 1 종료 월"
               value={destinationFormState.recommendEndMonth1}
               keyboardType="numeric"
               onChangeText={(value) => setDestinationFormState((previousState) => ({ ...previousState, recommendEndMonth1: value }))}
@@ -172,13 +172,13 @@ export const DestinationsSection = ({
 
           <div className="admin-field-grid">
             <LabelInput
-              label="추천 시작 월 2"
+              label="추천 기간 2 시작 월"
               value={destinationFormState.recommendStartMonth2}
               keyboardType="numeric"
               onChangeText={(value) => setDestinationFormState((previousState) => ({ ...previousState, recommendStartMonth2: value }))}
             />
             <LabelInput
-              label="추천 종료 월 2"
+              label="추천 기간 2 종료 월"
               value={destinationFormState.recommendEndMonth2}
               keyboardType="numeric"
               onChangeText={(value) => setDestinationFormState((previousState) => ({ ...previousState, recommendEndMonth2: value }))}
@@ -186,25 +186,25 @@ export const DestinationsSection = ({
           </div>
 
           <LabelInput
-            label="비행 시간(분)"
+            label="비행 시간 (분)"
             value={destinationFormState.flightTime}
             keyboardType="numeric"
             onChangeText={(value) => setDestinationFormState((previousState) => ({ ...previousState, flightTime: parseFlightTimeMinutes(value) }))}
           />
           <LabelInput
-            label="항공권 링크(Skyscanner)"
+            label="항공권 링크 (Skyscanner)"
             value={destinationFormState.flightUrl}
             onChangeText={(value) => setDestinationFormState((previousState) => ({ ...previousState, flightUrl: value }))}
           />
 
           <View style={styles.row}>
             <Text style={styles.sectionTitle}>날씨 정보</Text>
-            <Text style={styles.helperText}>추천 기간 1/2에 맞춰 평균 온도와 월 강수량을 함께 입력합니다.</Text>
+            <Text style={styles.helperText}>추천 기간 1과 2에 맞춰 평균 기온과 월 강수량을 입력해 주세요.</Text>
           </View>
 
           <div className="admin-field-grid">
             <LabelInput
-              label="추천 기간 1 온도 (°C)"
+              label="추천 기간 1 평균 기온 (°C)"
               value={destinationFormState.weatherTemp1}
               keyboardType="numeric"
               onChangeText={(value) => setDestinationFormState((previousState) => ({ ...previousState, weatherTemp1: value }))}
@@ -219,7 +219,7 @@ export const DestinationsSection = ({
 
           <div className="admin-field-grid">
             <LabelInput
-              label="추천 기간 2 온도 (°C)"
+              label="추천 기간 2 평균 기온 (°C)"
               value={destinationFormState.weatherTemp2}
               keyboardType="numeric"
               onChangeText={(value) => setDestinationFormState((previousState) => ({ ...previousState, weatherTemp2: value }))}
@@ -235,11 +235,11 @@ export const DestinationsSection = ({
           <View style={styles.uploadRow}>
             <Text style={styles.fieldLabel}>사진 업로드</Text>
             <input type="file" accept="image/*" multiple onChange={handleImageFileSelection} />
-            <Text style={styles.helperText}>권장되는 장소 이미지 규격은 100:87(파랑), 100:67(민트)입니다. 크롭 프레임을 참고해 이미지를 맞춰 업로드해주세요.</Text>
+            <Text style={styles.helperText}>사진은 100:87(파란색) 또는 100:67(민트색) 비율을 권장해요. 자르기 화면의 기준선을 참고해 주세요.</Text>
             {uploadingDestinationImageCount > 0 && (
               <View style={styles.inlineUploadingBadge}>
                 <ActivityIndicator size="small" color="#2a6bd8" />
-                <Text style={styles.inlineUploadingBadgeText}>장소 사진 {uploadingDestinationImageCount}건 업로드 중</Text>
+                <Text style={styles.inlineUploadingBadgeText}>장소 사진 {uploadingDestinationImageCount}장 올리는 중</Text>
               </View>
             )}
           </View>
@@ -271,7 +271,7 @@ export const DestinationsSection = ({
                       }}
                       style={image.isThumbnail ? styles.badgePrimary : styles.badgeDefault}
                     >
-                      <Text style={styles.badgeText}>{image.isThumbnail ? "썸네일" : "썸네일 지정"}</Text>
+                      <Text style={styles.badgeText}>{image.isThumbnail ? "대표 사진" : "대표 사진 지정"}</Text>
                     </Pressable>
                     <Pressable
                       onPress={() => {
@@ -288,8 +288,8 @@ export const DestinationsSection = ({
           )}
 
           <View style={styles.row}>
-            <Text style={styles.sectionTitle}>체험 관리 (Experience)</Text>
-            <Text style={styles.helperText}>현재 {destinationFormState.experiences.length}건 · 순서 변경/제목/설명/링크/썸네일을 관리합니다.</Text>
+            <Text style={styles.sectionTitle}>체험 관리</Text>
+            <Text style={styles.helperText}>등록한 체험 {destinationFormState.experiences.length}건</Text>
           </View>
 
           {destinationFormState.experiences.length > 0 && (
@@ -329,7 +329,7 @@ export const DestinationsSection = ({
                     }}
                   />
                   <LabelInput
-                    label="링크 URL"
+                    label="체험 링크"
                     value={experience.link}
                     onChangeText={(value) => {
                       setDestinationFormState((previousState) => ({
@@ -368,11 +368,11 @@ export const DestinationsSection = ({
                         </a>
                       </View>
                     )}
-                    <Text style={styles.helperText}>권장되는 체험 썸네일 규격은 100:60입니다. 크롭 프레임을 참고해 이미지를 맞춰 업로드해주세요.</Text>
+                    <Text style={styles.helperText}>체험 썸네일은 100:60 비율을 권장해요. 자르기 화면의 기준선을 참고해 주세요.</Text>
                     {uploadingExperienceIndexes.includes(experienceIndex) && (
                       <View style={styles.inlineUploadingBadge}>
                         <ActivityIndicator size="small" color="#2a6bd8" />
-                        <Text style={styles.inlineUploadingBadgeText}>체험 썸네일 업로드 중</Text>
+                        <Text style={styles.inlineUploadingBadgeText}>체험 썸네일을 올리는 중</Text>
                       </View>
                     )}
                   </View>
@@ -391,8 +391,8 @@ export const DestinationsSection = ({
           </View>
 
           <View style={styles.rowButtonContainer}>
-            <ActionButton label={destinationFormState.selectedId == null ? "장소 생성" : "장소 수정"} onPress={onSubmitDestination} />
-            <ActionButton label="폼 초기화" variant="secondary" onPress={onResetDestinationForm} />
+            <ActionButton label={destinationFormState.selectedId == null ? "장소 등록" : "변경 사항 저장"} onPress={onSubmitDestination} />
+            <ActionButton label="입력 초기화" variant="secondary" onPress={onResetDestinationForm} />
           </View>
         </View>
     </AdminManagementWorkspace>

@@ -116,7 +116,7 @@ export const useDestinationImageFormActions = ({
         try {
           await deleteImageFromFirebaseStorageByUrl(targetExperience.thumbnailUrl)
         } catch (error) {
-          setErrorMessage("체험 썸네일 삭제 중 오류가 발생했습니다. 다시 시도해주세요.")
+          setErrorMessage("체험 썸네일을 삭제하지 못했어요. 다시 시도해 주세요.")
           return
         }
       }
@@ -142,7 +142,7 @@ export const useDestinationImageFormActions = ({
         try {
           await deleteImageFromFirebaseStorageByUrl(targetImage.imageUrl)
         } catch (error) {
-          setErrorMessage("이미지 삭제 중 오류가 발생했습니다. 다시 시도해주세요.")
+          setErrorMessage("사진을 삭제하지 못했어요. 다시 시도해 주세요.")
           return
         }
       }

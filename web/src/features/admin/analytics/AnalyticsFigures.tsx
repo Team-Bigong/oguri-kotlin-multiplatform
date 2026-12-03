@@ -3,6 +3,7 @@ import { interceptAdminLink } from "../adminRoute"
 import { AdminIcon } from "../components/AdminIcon"
 import type { AdminIconName } from "../components/AdminIcon"
 import { buildTimeline, categoricalBars, HorizontalBars, isTimeline, numericColumns, recommendationBars, TimelineChart } from "./AnalyticsChart"
+import { analyticsSectionText, analyticsUnitText } from "./analyticsCopy"
 import { instantText, numberText, showCell, statusLabel } from "./analyticsModel"
 import type { Dashboard, Metric, Row, Section } from "./analyticsModel"
 
@@ -11,6 +12,10 @@ type LinkBuilder = (target: string) => string
 const metricIcons: Record<string, AdminIconName> = {
   "active-members": "users", "active-installations": "acquisition", registrations: "members",
   "travel-created": "travel", "travel-activation": "flag", "travel-joined": "users", onboarding: "flag",
+}
+
+const sectionLinkLabel: Record<string, string> = {
+  "destination-ranking": "추천 탐색 보기", "recommendation-travel": "추천 탐색 보기", "event-summary": "이벤트 분석 보기",
 }
 
 export function Metrics({ data, href }: { data: Dashboard, href: LinkBuilder }) {
@@ -24,13 +29,11 @@ export function Metrics({ data, href }: { data: Dashboard, href: LinkBuilder }) 
         {metric.link && <AdminIcon name="arrow" size={16} />}
       </header>
       <div className="admin-kpi-value" data-missing={metric.value == null}>
-        <strong>{value}</strong>{metric.value != null && <span>{metric.unit}</span>}
+        <strong>{value}</strong>{metric.value != null && <span>{analyticsUnitText(metric.unit)}</span>}
       </div>
       <div className="admin-kpi-caption">
-        {metric.value == null && <span>{statusLabel[metric.status ?? ""] ?? "관측값 없음"}</span>}
-        {metric.numerator != null && metric.denominator != null && <span>
-          {numberText(metric.numerator)} / {numberText(metric.denominator)}{metric.pending ? ` · 관측 중 ${numberText(metric.pending)}` : ""}
-        </span>}
+        {metric.value == null && <span>{statusLabel[metric.status ?? ""] ?? "집계값 없음"}</span>}
+        {metricSampleText(metric)}
         {before && <span data-direction={before.value != null && metric.value != null
           ? Math.sign(metric.value - before.value) : undefined}>{comparisonText(metric, before)}</span>}
       </div>
@@ -41,18 +44,31 @@ export function Metrics({ data, href }: { data: Dashboard, href: LinkBuilder }) 
   })}</div>
 }
 
-function comparisonText(current: Metric, previous: Metric): string {
-  if (previous.value == null || current.value == null) return "이전 기간과 비교할 값 없음"
-  if (previous.value === 0 && current.unit !== "%") return `이전 ${showCell(0, current.unit)} → 현재 ${showCell(current.value, current.unit)}`
-  const change = current.unit === "%" ? current.value - previous.value : (current.value - previous.value) * 100 / previous.value
-  return `이전 기간 대비 ${change > 0 ? "+" : ""}${numberText(change)}${current.unit === "%" ? "%p" : "%"}`
+function metricSampleText(metric: Metric) {
+  if (metric.numerator == null || metric.denominator == null) return null
+  const unit = metric.key === "travel-activation" ? "건" : metric.key === "onboarding" ? "명" : undefined
+  const outcome = metric.key === "travel-activation" ? " 활성화" : metric.key === "onboarding" ? " 완료" : ""
+  return <>
+    <span>{showCell(metric.denominator, unit)} 중 {showCell(metric.numerator, unit)}{outcome}</span>
+    {metric.pending ? <span>{showCell(metric.pending, unit)} 관측 중</span> : null}
+  </>
 }
 
-export function SectionPanel({ section, previous, href, holidays = {}, column, toolbar, rangeStart, compact = false }: {
+function comparisonText(current: Metric, previous: Metric): string {
+  if (previous.value == null || current.value == null) return "직전 기간과 비교할 값이 없어요"
+  if (previous.value === current.value) return "직전 기간과 같아요"
+  if (previous.value === 0 && current.unit !== "%") return `직전 기간 ${showCell(0, current.unit)} → 선택 기간 ${showCell(current.value, current.unit)}`
+  const change = current.unit === "%" ? current.value - previous.value : (current.value - previous.value) * 100 / previous.value
+  return `직전 기간 대비 ${change > 0 ? "+" : ""}${numberText(change)}${current.unit === "%" ? "%p" : "%"}`
+}
+
+export function SectionPanel({ section: currentResult, previous: previousResult, href, holidays = {}, column, toolbar, rangeStart, compact = false }: {
   section: Section, previous?: Section, href: LinkBuilder, holidays?: Record<string, string>,
   column?: number, toolbar?: React.ReactNode, rangeStart?: string, compact?: boolean,
 }) {
   const titleId = useId()
+  const section = useMemo(() => analyticsSectionText(currentResult), [currentResult])
+  const previous = useMemo(() => previousResult && analyticsSectionText(previousResult), [previousResult])
   const [tableOverride, setTableOverride] = useState<boolean>()
   const [sort, setSort] = useState<{ index: number, desc: boolean }>()
   const [plotColumn, setPlotColumn] = useState<number>()
@@ -82,20 +98,22 @@ export function SectionPanel({ section, previous, href, holidays = {}, column, t
   const hasVisual = isRanking || Boolean(plotted.current || bars)
   const tableVisible = !hasVisual || (tableOverride ?? section.key.startsWith("explore-funnel"))
   const empty = rows.length === 0 || (!hasVisual && section.chart && rows.every(row => row.cells.slice(1).every(cell => cell == null)))
-  const emptyText = section.key === "store-downloads" ? "다운로드 집계가 제공되지 않았어요."
-    : missing ? "아직 수집된 기록이 없어요." : "이 조건에 해당하는 기록이 없어요."
+  const emptyText = section.key === "store-downloads" ? "선택한 조건에 맞는 스토어 다운로드 집계가 없어요."
+    : missing ? "아직 수집한 기록이 없어요." : "선택한 조건에 맞는 기록이 없어요."
   return <section className="admin-panel admin-figure-panel" data-section={section.key} aria-labelledby={titleId}>
     <header>
       <h2 id={titleId}>{section.title}</h2>
       <div className="admin-actions admin-figure-actions">
-        {section.link && <a className="admin-inline-link" href={href(section.link)} onClick={interceptAdminLink}>전체 보기<AdminIcon name="arrow" size={15} /></a>}
+        {section.link && <a className="admin-inline-link" href={href(section.link)} onClick={interceptAdminLink}>
+          {sectionLinkLabel[section.key] ?? "상세 보기"}<AdminIcon name="arrow" size={15} />
+        </a>}
         {hasVisual && <button className="admin-table-toggle" type="button" aria-pressed={tableVisible}
           onClick={() => setTableOverride(!tableVisible)}><AdminIcon name="table" size={16} />표 보기</button>}
       </div>
     </header>
     {(toolbar || plotted.picker) && <div className="admin-figure-tools">
       {toolbar}
-      {plotted.picker && <label>집계 단위
+      {plotted.picker && <label>차트에 표시할 지표
         <select value={plotted.selected} onChange={event => setPlotColumn(Number(event.target.value))}>
           {plotted.picker.map(candidate => <option value={candidate.index} key={candidate.index}>{candidate.label}</option>)}
         </select>
@@ -120,9 +138,10 @@ export function SectionPanel({ section, previous, href, holidays = {}, column, t
       <Table section={previous} rows={previous.rows} href={href} holidays={{}} heatColumn={retentionColumn} />
     </details>}
     <footer className="admin-figure-meta">
-      <span>{section.source}{section.note && " · " + section.note}</span>
+      <span>{section.source}</span>
+      {section.note && <span>{section.note}</span>}
       {section.coverage?.startDate && <span className={partial ? "admin-warning" : undefined}>
-        {partial ? "일부 기간 미수집 · " : ""}수집 시작 {section.coverage.startDate}
+        {partial ? "일부 날짜는 수집 시작 전 · " : ""}수집 시작 {section.coverage.startDate}
         {section.coverage.lastReceivedAt && " · 마지막 수신 " + instantText(section.coverage.lastReceivedAt)}
       </span>}
     </footer>
@@ -170,9 +189,9 @@ function Table({ section, rows, sort, onSort, href, holidays, heatColumn }: {
     <table className="admin-table"><thead><tr>{section.columns.map((column, index) =>
       <th scope="col" key={index} data-numeric={column.unit ? true : undefined}
         aria-sort={sort?.index === index ? sort.desc ? "descending" : "ascending" : undefined}>
-        {onSort ? <button type="button" onClick={() => onSort(index)}>{column.label}{column.unit ? ` (${column.unit})` : ""}
+        {onSort ? <button type="button" onClick={() => onSort(index)}>{column.label}{column.unit ? ` (${analyticsUnitText(column.unit)})` : ""}
           <span className="admin-sort-arrow" aria-hidden="true">{sort?.index === index ? sort.desc ? "↓" : "↑" : "↕"}</span>
-        </button> : <>{column.label}{column.unit ? ` (${column.unit})` : ""}</>}
+        </button> : <>{column.label}{column.unit ? ` (${analyticsUnitText(column.unit)})` : ""}</>}
       </th>)}</tr></thead>
       <tbody>{rows.map((row, rowIndex) => <tr key={rowIndex}>
         {section.columns.map((column, index) => {

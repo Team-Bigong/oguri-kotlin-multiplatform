@@ -35,16 +35,16 @@ export const CountriesSection = ({
   onDeleteCountry
 }: CountriesSectionProps): React.JSX.Element => {
   return (
-    <AdminManagementWorkspace entity="국가" searchLabel="국가명·통화 코드 검색" search={countryListSearchKeyword}
+    <AdminManagementWorkspace entity="국가" searchLabel="국가 이름·통화 코드 검색" search={countryListSearchKeyword}
       onSearch={setCountryListSearchKeyword} items={filteredCountries} totalCount={totalCount}
       selectedItem={selectedItem} onReset={onResetCountryForm} onDelete={onDeleteCountry}
         title={country => country.name}
         detail={country => [country.currencyCode, country.bigMacIndex != null && `빅맥지수 ${country.bigMacIndex}`].filter(Boolean).join(" · ")}
         onSelect={onLoadCountry}>
         <View style={styles.editorFields}>
-          <Text style={styles.helperText}>빅맥지수는 국가 기준으로 관리되며 장소 상세의 상대 물가 계산에 사용됩니다.</Text>
+          <Text style={styles.helperText}>장소 상세에서 상대 물가를 계산할 때 국가별 빅맥지수를 사용해요.</Text>
           <LabelInput
-            label="국가명"
+            label="국가 이름"
             value={countryFormState.name}
             onChangeText={(value) => setCountryFormState((previousState) => ({ ...previousState, name: value }))}
           />
@@ -61,8 +61,8 @@ export const CountriesSection = ({
           />
 
           <View style={styles.rowButtonContainer}>
-            <ActionButton label={countryFormState.selectedId == null ? "나라 생성" : "나라 수정"} onPress={onSubmitCountry} />
-            <ActionButton label="폼 초기화" variant="secondary" onPress={onResetCountryForm} />
+            <ActionButton label={countryFormState.selectedId == null ? "국가 등록" : "변경 사항 저장"} onPress={onSubmitCountry} />
+            <ActionButton label="입력 초기화" variant="secondary" onPress={onResetCountryForm} />
           </View>
         </View>
     </AdminManagementWorkspace>

@@ -1,6 +1,7 @@
 package com.bigong.oguri.service
 
 import com.bigong.oguri.dto.response.TravelPlaceAttribution
+import com.bigong.oguri.dto.response.TravelPlacePhotoResponse
 import com.bigong.oguri.dto.response.TravelPlaceResponse
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
@@ -32,6 +33,7 @@ class GoogleTravelPlacesClient(
         query: String,
         language: String,
         center: TravelPlaceSearchCenter? = null,
+        includePhoto: Boolean = false,
     ): List<TravelPlaceResponse> {
         val body =
             objectMapper.writeValueAsString(
@@ -55,7 +57,7 @@ class GoogleTravelPlacesClient(
             )
         return request(
             TravelPlacesOperation.SEARCH,
-            requestBuilder("/places:searchText", SEARCH_FIELDS)
+            requestBuilder("/places:searchText", if (includePhoto) SEARCH_FIELDS_WITH_PHOTO else SEARCH_FIELDS)
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body))
                 .build(),
@@ -72,16 +74,26 @@ class GoogleTravelPlacesClient(
         )
             .thenApply { node -> node?.let(::toPlace) }
 
+    internal fun photoUrl(resourceName: String): String? {
+        require(resourceName.length <= MAX_PHOTO_RESOURCE_LENGTH && PHOTO_RESOURCE_NAME.matches(resourceName))
+        val photoRequest =
+            requestBuilder("/$resourceName/media?maxWidthPx=$PHOTO_MAX_PIXELS&maxHeightPx=$PHOTO_MAX_PIXELS&skipHttpRedirect=true")
+                .GET()
+                .build()
+        return request(TravelPlacesOperation.PHOTO, photoRequest).join()?.path("photoUri")?.textValue()
+            ?.takeIf { it.startsWith("https://") }
+    }
+
     private fun requestBuilder(
         path: String,
-        fields: String,
+        fields: String? = null,
     ): HttpRequest.Builder {
         if (apiKey.isBlank()) throw ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE)
         return HttpRequest
             .newBuilder(URI.create("$BASE_URL$path"))
             .timeout(Duration.ofSeconds(5))
             .header("X-Goog-Api-Key", apiKey)
-            .header("X-Goog-FieldMask", fields)
+            .apply { fields?.let { header("X-Goog-FieldMask", it) } }
     }
 
     private fun request(
@@ -147,19 +159,42 @@ class GoogleTravelPlacesClient(
                     primaryType = node.path("primaryType").textValue(),
                     types = node.path("types").mapNotNull(JsonNode::textValue),
                 ),
+            photo = node.path("photos").firstNotNullOfOrNull(::toPhoto),
         )
+    }
+
+    private fun toPhoto(node: JsonNode): TravelPlacePhotoResponse? {
+        val resourceName = node.path("name").textValue()
+            ?.takeIf { it.length <= MAX_PHOTO_RESOURCE_LENGTH && PHOTO_RESOURCE_NAME.matches(it) }
+            ?: return null
+        val attributions =
+            node.path("authorAttributions").mapNotNull {
+                val author = it.path("displayName").asText()
+                if (author.isBlank()) {
+                    null
+                } else {
+                    val profileUrl = it.path("uri").asText().let { uri -> if (uri.startsWith("//")) "https:$uri" else uri }
+                    TravelPlaceAttribution(author, profileUrl.takeIf { uri -> uri.startsWith("https://") })
+                }
+            }
+        return TravelPlacePhotoResponse(resourceName, attributions)
     }
 
     private companion object {
         const val BASE_URL: String = "https://places.googleapis.com/v1"
         const val SEARCH_PAGE_SIZE: Int = 12
+        const val PHOTO_MAX_PIXELS: Int = 256
+        const val MAX_PHOTO_RESOURCE_LENGTH: Int = 2048
+        val PHOTO_RESOURCE_NAME: Regex = Regex("places/[A-Za-z0-9_-]+/photos/[A-Za-z0-9_-]+")
         const val CITY_SEARCH_RADIUS_METERS: Double = 25_000.0
         const val PLACE_FIELDS: String = "id,displayName,formattedAddress,location,attributions"
         val SEARCH_FIELDS: String = "$PLACE_FIELDS,primaryType,types".split(',').joinToString(",") { "places.$it" }
+        val SEARCH_FIELDS_WITH_PHOTO: String = "$SEARCH_FIELDS,places.photos"
     }
 }
 
 internal enum class TravelPlacesOperation(val tag: String) {
     SEARCH("search"),
     DETAILS("details"),
+    PHOTO("photo"),
 }

@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from "react"
-import { adminApiClient } from "../../../lib/apiClient"
+import { adminApiClient, adminErrorText } from "../../../lib/apiClient"
 import { interceptAdminLink } from "../adminRoute"
 import type { AdminPage } from "../adminRoute"
 import { AdminIcon } from "../components/AdminIcon"
@@ -7,6 +7,7 @@ import { ActivityControls, CommonFilters, DetailFilters } from "./AnalyticsFilte
 import { Metrics, SectionPanel } from "./AnalyticsFigures"
 import { AcquisitionControls } from "./AcquisitionControls"
 import { ExplorationPage, ReportPage } from "./ExplorationPage"
+import { analyticsColumnLabel } from "./analyticsCopy"
 import { dateBefore, displayedDates, endpoint, instantText, requestQuery, typeLabels } from "./analyticsModel"
 import type { Dashboard, Exploration, SavedDefinition, Section } from "./analyticsModel"
 
@@ -47,7 +48,7 @@ function DashboardPage({page, query, href, refresh}: AnalyticsPageProps) {
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return
-        setSettled({ key, error: error instanceof Error ? error.message : "집계를 불러오지 못했어요." })
+        setSettled({ key, error: adminErrorText(error, "집계를 불러오지 못했어요.") })
       })
     return () => controller.abort()
   }, [key, page, parameters])
@@ -71,11 +72,11 @@ function DashboardPage({page, query, href, refresh}: AnalyticsPageProps) {
     <div className="admin-query-meta">
       <span><AdminIcon name="holidays" size={15} /> <time dateTime={from}>{from}</time><span aria-hidden="true">–</span><time dateTime={to}>{to}</time>
         <small>한국 시간</small></span>
-      <span role="status">{loading ? "집계 불러오는 중" : data ? `집계 시각 ${instantText(data.window.generatedAt)}` : ""}
-        {to === dateBefore(0) && " · 오늘 집계 중"}</span>
+      <span role="status">{loading ? "집계를 불러오는 중" : data ? `집계 시각 ${instantText(data.window.generatedAt)}` : ""}
+        {to === dateBefore(0) && " · 오늘 데이터는 집계 중"}</span>
     </div>
     {error && <div className="admin-panel admin-message" role="alert">
-      <p>{error}{data && " 마지막으로 불러온 집계를 표시하고 있어요."}</p>
+      <p>{error}{data && " 마지막으로 불러온 집계예요."}</p>
       <button type="button" onClick={() => setRetry(value => value + 1)}>다시 시도</button>
     </div>}
     {loading && !data && <div className="admin-loading-layout" aria-hidden="true">
@@ -93,9 +94,9 @@ function DashboardPage({page, query, href, refresh}: AnalyticsPageProps) {
           column={section.key === "activity" ? query.get("subject") === "installations" ? 2 : 1
             : section.key === "event-trend" ? eventUnit : undefined}
           toolbar={section.key === "activity" ? <ActivityControls query={query} href={href} />
-            : section.key === "event-trend" ? <label><span className="admin-small">집계 단위 </span>
+            : section.key === "event-trend" ? <label><span className="admin-small">차트에 표시할 지표 </span>
               <select value={eventUnit} onChange={event => setEventUnit(Number(event.target.value))}>
-                {section.columns.slice(1).map((item, index) => <option key={item.label} value={index + 1}>{item.label}</option>)}
+                {section.columns.slice(1).map((item, index) => <option key={item.label} value={index + 1}>{analyticsColumnLabel(item.label)}</option>)}
               </select></label> : undefined} />)}
         {data.testEnabled && <VerificationPanel href={href} />}
         {page === "overview" && (pinError || pinned.length > 0) && <section className="admin-panel" data-section="pinned">

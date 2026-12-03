@@ -135,9 +135,9 @@ export const AdminDashboardView = ({
             <View style={styles.uploadStatusCard}>
               <ActivityIndicator color="#2a6bd8" />
               <View style={styles.uploadStatusTextContainer}>
-                <Text style={styles.uploadStatusTitle}>이미지 업로드 진행 중</Text>
+                <Text style={styles.uploadStatusTitle}>이미지를 올리는 중</Text>
                 <Text style={styles.uploadStatusDescription}>
-                  {currentUploadStage === "preparing" ? "크롭/압축 처리 중" : "Firebase 업로드 중"} · 다른 입력 작업은 계속 가능합니다.
+                  {currentUploadStage === "preparing" ? "이미지를 자르고 압축하고 있어요." : "Firebase에 이미지를 올리고 있어요."} 다른 항목은 계속 입력할 수 있어요.
                 </Text>
               </View>
             </View>

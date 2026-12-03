@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react"
-import { ADMIN_SESSION_EXPIRED, adminApiClient, clearAdminAccessToken, getAdminAccessToken, setAdminAccessToken } from "../../../lib/apiClient"
+import { ADMIN_SESSION_EXPIRED, ApiError, adminApiClient, adminErrorText, clearAdminAccessToken, getAdminAccessToken, setAdminAccessToken } from "../../../lib/apiClient"
 import { deleteImageFromFirebaseStorageByUrl } from "../../../lib/firebase"
 import {
   AdminLoginResponse,
@@ -231,7 +231,7 @@ export const useAdminDataManagement = (activeTab: AdminTab | null): UseAdminData
         }
       }
     } catch (error) {
-      if (active()) setErrorMessage(error instanceof Error ? error.message : "목록을 불러오지 못했습니다.")
+      if (active()) setErrorMessage(adminErrorText(error, "목록을 불러오지 못했어요. 새로고침해 주세요."))
     } finally {
       if (active()) setLoading(false)
     }
@@ -274,7 +274,9 @@ export const useAdminDataManagement = (activeTab: AdminTab | null): UseAdminData
       setLoginPassword("")
       setNoticeMessage("")
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "로그인하지 못했어요. 아이디와 비밀번호를 확인해 주세요.")
+      setErrorMessage(error instanceof ApiError && error.status === 401
+        ? "아이디나 비밀번호가 맞지 않아요. 다시 확인해 주세요."
+        : adminErrorText(error, "로그인하지 못했어요. 잠시 후 다시 시도해 주세요."))
     } finally {
       setLoginLoading(false)
     }
@@ -287,7 +289,7 @@ export const useAdminDataManagement = (activeTab: AdminTab | null): UseAdminData
     setDestinations([])
     setMembers([])
     setPublicHolidays([])
-    setNoticeMessage("로그아웃되었습니다.")
+    setNoticeMessage("로그아웃했어요.")
     setErrorMessage("")
   }, [])
 
@@ -306,7 +308,7 @@ export const useAdminDataManagement = (activeTab: AdminTab | null): UseAdminData
       }
       const parsedValue = Number(trimmedValue)
       if (!Number.isFinite(parsedValue) || !Number.isInteger(parsedValue)) {
-        throw new Error("날씨 온도는 정수로 입력해주세요.")
+        throw new Error("평균 기온은 정수로 입력해 주세요.")
       }
       return parsedValue
     }
@@ -317,7 +319,7 @@ export const useAdminDataManagement = (activeTab: AdminTab | null): UseAdminData
       }
       const parsedValue = Number(trimmedValue)
       if (!Number.isFinite(parsedValue)) {
-        throw new Error("강수량은 숫자로 입력해주세요.")
+        throw new Error("월 강수량은 숫자로 입력해 주세요.")
       }
       return parsedValue
     }
@@ -328,7 +330,7 @@ export const useAdminDataManagement = (activeTab: AdminTab | null): UseAdminData
     const resolvedCountryId = state.countryId.length > 0 ? Number(state.countryId) : (matchedCountry?.id ?? null)
 
     if (resolvedCountryId == null || Number.isNaN(resolvedCountryId)) {
-      throw new Error("국가를 정확히 입력해주세요. 목록의 국가명과 일치해야 합니다.")
+      throw new Error("목록에서 국가를 선택하거나 목록에 있는 국가 이름을 입력해 주세요.")
     }
 
     return {
@@ -376,7 +378,7 @@ export const useAdminDataManagement = (activeTab: AdminTab | null): UseAdminData
   const cleanupPendingUploadedImages = useCallback(async (imageUrls: string[], experienceThumbnailUrls: string[]): Promise<void> => {
     const failedDeleteCount = await deleteImagesInFirebaseStorage([...imageUrls, ...experienceThumbnailUrls])
     if (failedDeleteCount > 0) {
-      setNoticeMessage(`임시 업로드 이미지 ${failedDeleteCount}건 정리에 실패했습니다.`)
+      setNoticeMessage(`임시로 올린 이미지 ${failedDeleteCount}개를 지우지 못했어요.`)
     }
   }, [deleteImagesInFirebaseStorage])
 
@@ -413,7 +415,7 @@ export const useAdminDataManagement = (activeTab: AdminTab | null): UseAdminData
 
       if (destinationFormState.selectedId == null) {
         await adminApiClient.post<Destination>("/api/admin/v1/destinations", payload)
-        setNoticeMessage("장소가 생성되었습니다.")
+        setNoticeMessage("장소를 등록했어요.")
       } else {
         await adminApiClient.put<Destination>(`/api/admin/v1/destinations/${destinationFormState.selectedId}`, payload)
         const failedDeleteCount = await deleteImagesInFirebaseStorage([
@@ -421,15 +423,15 @@ export const useAdminDataManagement = (activeTab: AdminTab | null): UseAdminData
           ...removedExistingExperienceThumbnailUrls
         ])
         if (failedDeleteCount > 0) {
-          setNoticeMessage(`장소가 수정되었습니다. 삭제된 사진 ${failedDeleteCount}건은 Firebase 정리에 실패했습니다.`)
+          setNoticeMessage(`장소를 저장했어요. 이전 이미지 ${failedDeleteCount}개는 Firebase에서 지우지 못했어요.`)
         } else {
-          setNoticeMessage("장소가 수정되었습니다.")
+          setNoticeMessage("장소를 저장했어요.")
         }
       }
       setDestinationFormState(createInitialDestinationFormState())
       await loadAll()
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "장소 저장에 실패했습니다.")
+      setErrorMessage(adminErrorText(error, "장소를 저장하지 못했어요. 다시 시도해 주세요."))
     }
   }, [createDestinationPayload, deleteImagesInFirebaseStorage, destinationFormState, loadAll])
 
@@ -450,13 +452,13 @@ export const useAdminDataManagement = (activeTab: AdminTab | null): UseAdminData
         ...pendingUploadUrls
       ])
       if (failedDeleteCount > 0) {
-        setNoticeMessage(`장소가 삭제되었습니다. 사진 ${failedDeleteCount}건은 Firebase 정리에 실패했습니다.`)
+        setNoticeMessage(`장소를 삭제했어요. 이미지 ${failedDeleteCount}개는 Firebase에서 지우지 못했어요.`)
       } else {
-        setNoticeMessage("장소가 삭제되었습니다.")
+        setNoticeMessage("장소를 삭제했어요.")
       }
       await loadAll()
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "장소 삭제에 실패했습니다.")
+      setErrorMessage(adminErrorText(error, "장소를 삭제하지 못했어요. 다시 시도해 주세요."))
     }
   }, [deleteImagesInFirebaseStorage, destinationFormState.selectedId, destinationFormState.newlyUploadedImageUrls,
     destinationFormState.newlyUploadedExperienceThumbnailUrls, destinations, loadAll])
@@ -475,7 +477,7 @@ export const useAdminDataManagement = (activeTab: AdminTab | null): UseAdminData
           onboardingCompleted: memberFormState.onboardingCompleted
         }
         await adminApiClient.post<Member>("/api/admin/v1/members", payload)
-        setNoticeMessage("사용자가 생성되었습니다.")
+        setNoticeMessage("사용자를 등록했어요.")
       } else {
         const payload: MemberUpdateRequest = {
           nickname: memberFormState.nickname.trim().length > 0 ? memberFormState.nickname : null,
@@ -484,13 +486,13 @@ export const useAdminDataManagement = (activeTab: AdminTab | null): UseAdminData
           onboardingCompleted: memberFormState.onboardingCompleted
         }
         await adminApiClient.put<Member>(`/api/admin/v1/members/${memberFormState.selectedId}`, payload)
-        setNoticeMessage("사용자가 수정되었습니다.")
+        setNoticeMessage("사용자 정보를 저장했어요.")
       }
 
       setMemberFormState(createInitialMemberFormState())
       await loadAll()
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "사용자 저장에 실패했습니다.")
+      setErrorMessage(adminErrorText(error, "사용자 정보를 저장하지 못했어요. 다시 시도해 주세요."))
     }
   }, [loadAll, memberFormState])
 
@@ -501,10 +503,10 @@ export const useAdminDataManagement = (activeTab: AdminTab | null): UseAdminData
     try {
       await adminApiClient.delete<void>(`/api/admin/v1/members/${memberId}`)
       setMemberFormState(current => current.selectedId === memberId ? createInitialMemberFormState() : current)
-      setNoticeMessage("사용자가 삭제되었습니다.")
+      setNoticeMessage("사용자를 삭제했어요.")
       await loadAll()
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "사용자 삭제에 실패했습니다.")
+      setErrorMessage(adminErrorText(error, "사용자를 삭제하지 못했어요. 다시 시도해 주세요."))
     }
   }, [loadAll])
 
@@ -530,7 +532,7 @@ export const useAdminDataManagement = (activeTab: AdminTab | null): UseAdminData
       setHolidayFormState(createInitialHolidayFormState())
       await loadAll()
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "공휴일을 저장하지 못했어요. 다시 시도해 주세요.")
+      setErrorMessage(adminErrorText(error, "공휴일을 저장하지 못했어요. 다시 시도해 주세요."))
     }
   }, [holidayFormState, loadAll])
 
@@ -544,7 +546,7 @@ export const useAdminDataManagement = (activeTab: AdminTab | null): UseAdminData
       setNoticeMessage("공휴일을 삭제했어요.")
       await loadAll()
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "공휴일을 삭제하지 못했어요. 다시 시도해 주세요.")
+      setErrorMessage(adminErrorText(error, "공휴일을 삭제하지 못했어요. 다시 시도해 주세요."))
     }
   }, [loadAll])
 
@@ -560,24 +562,24 @@ export const useAdminDataManagement = (activeTab: AdminTab | null): UseAdminData
       }
 
       if (payload.name.length === 0) {
-        throw new Error("국가 이름을 입력해주세요.")
+        throw new Error("국가 이름을 입력해 주세요.")
       }
       if (payload.bigMacIndex != null && Number.isNaN(payload.bigMacIndex)) {
-        throw new Error("빅맥 지수는 숫자로 입력해주세요.")
+        throw new Error("빅맥지수는 숫자로 입력해 주세요.")
       }
 
       if (countryFormState.selectedId == null) {
         await adminApiClient.post<Country>("/api/admin/v1/countries", payload)
-        setNoticeMessage("국가가 생성되었습니다.")
+        setNoticeMessage("국가를 등록했어요.")
       } else {
         await adminApiClient.put<Country>(`/api/admin/v1/countries/${countryFormState.selectedId}`, payload)
-        setNoticeMessage("국가가 수정되었습니다.")
+        setNoticeMessage("국가 정보를 저장했어요.")
       }
 
       setCountryFormState(createInitialCountryFormState())
       await loadAll()
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "국가 저장에 실패했습니다.")
+      setErrorMessage(adminErrorText(error, "국가 정보를 저장하지 못했어요. 다시 시도해 주세요."))
     }
   }, [countryFormState.bigMacIndex, countryFormState.currencyCode, countryFormState.name, countryFormState.selectedId, loadAll])
 
@@ -588,10 +590,10 @@ export const useAdminDataManagement = (activeTab: AdminTab | null): UseAdminData
     try {
       await adminApiClient.delete<void>(`/api/admin/v1/countries/${countryId}`)
       setCountryFormState(current => current.selectedId === countryId ? createInitialCountryFormState() : current)
-      setNoticeMessage("국가가 삭제되었습니다.")
+      setNoticeMessage("국가를 삭제했어요.")
       await loadAll()
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "국가 삭제에 실패했습니다.")
+      setErrorMessage(adminErrorText(error, "국가를 삭제하지 못했어요. 다시 시도해 주세요."))
     }
   }, [loadAll])
 
