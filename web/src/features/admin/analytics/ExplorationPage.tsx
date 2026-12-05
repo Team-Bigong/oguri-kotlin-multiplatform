@@ -3,7 +3,7 @@ import { adminApiClient, adminErrorText } from "../../../lib/apiClient"
 import { interceptAdminLink, navigateAdmin } from "../adminRoute"
 import { CommonFilters } from "./AnalyticsFilters"
 import { SectionPanel } from "./AnalyticsFigures"
-import { dateBefore, displayedDates, downloadAnalyticsCsv, endpoint, environmentLabels, instantText, propertyLabels, typeLabels } from "./analyticsModel"
+import { dateBefore, defaultRecentRange, displayedDates, downloadAnalyticsCsv, endpoint, environmentLabels, instantText, propertyLabels, recentRange, typeLabels } from "./analyticsModel"
 import type { Dashboard, EventDefinition, Exploration, SavedDefinition, Segment, Step } from "./analyticsModel"
 
 type Props = { query: URLSearchParams, href: (target: string, preserve?: boolean) => string, refresh: number, reportId?: string }
@@ -79,7 +79,7 @@ export function ExplorationPage({query, href, refresh, report}: Props & { report
   const [draft, setDraft] = useState<Exploration>(() => report?.definition ?? readExploration(query) ?? defaultSettings(query))
   const [definitions, setDefinitions] = useState<EventDefinition[]>([])
   const [savedSegments, setSavedSegments] = useState<SavedDefinition<Segment>[]>([])
-  const [snapshot, setSnapshot] = useState<{ data: Dashboard, applied: Exploration }>()
+  const [snapshot, setSnapshot] = useState<{ data: Dashboard, applied: Exploration, recentDays?: number }>()
   const [resultState, setResultState] = useState({ loading: false, error: "" })
   const [catalogError, setCatalogError] = useState("")
   const [catalogVersion, setCatalogVersion] = useState(0)
@@ -96,21 +96,31 @@ export function ExplorationPage({query, href, refresh, report}: Props & { report
   const lastAnalysis = useRef(query.get("analysis"))
   const lastRefresh = useRef(refresh)
   const displayQuery = new URLSearchParams(query)
-  if (report && !displayQuery.has("from")) {
-    const filters = report.definition.filters
-    const fallback = report.recentDays ? { from: dateBefore(report.recentDays), to: dateBefore(1) }
-      : { from: String(filters.from ?? dateBefore(30)), to: String(filters.to ?? dateBefore(1)) }
-    for (const [key, value] of Object.entries({ ...filters, ...fallback })) {
+  if (report && recentRange(query) === undefined && !query.has("from") && !query.has("to")) {
+    const filters = { ...report.definition.filters }
+    if (report.recentDays) {
+      const now = new Date()
+      filters.from = dateBefore(report.recentDays, now)
+      filters.to = dateBefore(1, now)
+    }
+    for (const [key, value] of Object.entries(filters)) {
+      if (value == null) continue
       if (!displayQuery.has(key)) displayQuery.set(key, String(value))
     }
   }
+  const dates = displayedDates(displayQuery)
+  const selectedRecentDays = recentRange(displayQuery) ??
+    (!displayQuery.has("from") && !displayQuery.has("to") ? defaultRecentRange : undefined)
   const appliedDefinition = (): Exploration => ({
     ...draft, filters: {
-      ...draft.filters, ...displayedDates(displayQuery), platform: displayQuery.get("platform") ?? undefined,
+      ...draft.filters, ...dates, platform: displayQuery.get("platform") ?? undefined,
       comparison: displayQuery.get("comparison") === "true",
     } as Exploration["filters"],
   })
-  const run = (applied = appliedDefinition()) => {
+  const run = (
+    applied = appliedDefinition(),
+    options: { updateAddress: boolean, recentDays?: number } = { updateAddress: true, recentDays: selectedRecentDays },
+  ) => {
     queryController.current?.abort()
     const controller = new AbortController()
     queryController.current = controller
@@ -118,9 +128,9 @@ export function ExplorationPage({query, href, refresh, report}: Props & { report
     adminApiClient.post<Dashboard>(endpoint + "/explore", applied, controller.signal)
       .then(data => {
         if (controller.signal.aborted) return
-        setSnapshot({data, applied})
+        setSnapshot({ data, applied, recentDays: options.recentDays })
         setResultState({ loading: false, error: "" })
-        if (!report) {
+        if (!report && options.updateAddress) {
           const configuration = JSON.stringify(applied)
           if (configuration !== query.get("analysis")) {
             lastAnalysis.current = configuration
@@ -143,7 +153,9 @@ export function ExplorationPage({query, href, refresh, report}: Props & { report
     return () => controller.abort()
   }, [catalogVersion])
   useEffect(() => {
-    if (report || query.has("event") || query.has("analysis")) run()
+    if (report || query.has("event") || query.has("analysis")) {
+      run(appliedDefinition(), { updateAddress: !query.has("analysis"), recentDays: selectedRecentDays })
+    }
     return () => queryController.current?.abort()
     // The result is refreshed explicitly when the draft changes.
   }, [])
@@ -154,7 +166,7 @@ export function ExplorationPage({query, href, refresh, report}: Props & { report
     const restored = readExploration(query)
     if (restored) {
       setDraft(restored)
-      run(restored)
+      run({ ...restored, filters: { ...restored.filters, ...dates } }, { updateAddress: false, recentDays: selectedRecentDays })
     } else {
       queryController.current?.abort()
       setDraft(defaultSettings(query))
@@ -165,7 +177,12 @@ export function ExplorationPage({query, href, refresh, report}: Props & { report
   useEffect(() => {
     if (lastRefresh.current !== refresh) {
       lastRefresh.current = refresh
-      run(snapshot?.applied)
+      const recentDays = snapshot ? snapshot.recentDays : selectedRecentDays
+      const applied = snapshot?.applied ?? appliedDefinition()
+      const now = new Date()
+      const filters = recentDays === undefined ? applied.filters
+        : { ...applied.filters, from: dateBefore(recentDays, now), to: dateBefore(1, now) }
+      run({ ...applied, filters }, { updateAddress: false, recentDays })
     }
   }, [refresh])
   const changeType = (type: string) => {

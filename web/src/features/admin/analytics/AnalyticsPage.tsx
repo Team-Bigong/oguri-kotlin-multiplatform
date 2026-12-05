@@ -27,7 +27,8 @@ export function AnalyticsPage(props: AnalyticsPageProps) {
 }
 
 function DashboardPage({page, query, href, refresh}: AnalyticsPageProps) {
-  const parameters = requestQuery(query)
+  const dates = displayedDates(query)
+  const parameters = requestQuery(query, dates)
   const [settled, setSettled] = useState<{ key: string, error?: string }>()
   const [loaded, setLoaded] = useState<{ parameters: string, data: Dashboard }>()
   const [retry, setRetry] = useState(0)
@@ -64,7 +65,7 @@ function DashboardPage({page, query, href, refresh}: AnalyticsPageProps) {
   const data = loaded?.parameters === parameters ? loaded.data : undefined
   const loading = settled?.key !== key
   const error = !loading ? settled?.error : undefined
-  const { from, to } = displayedDates(query)
+  const { from, to } = dates
   return <>
     <CommonFilters page={page} query={query} href={href} />
     <DetailFilters page={page} query={query} href={href} definitions={definitions ?? undefined} />
