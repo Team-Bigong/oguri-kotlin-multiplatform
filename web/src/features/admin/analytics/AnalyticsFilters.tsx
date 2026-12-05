@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { interceptAdminLink, navigateAdmin } from "../adminRoute"
-import { dateBefore, displayedDates, environmentLabels, propertyLabels } from "./analyticsModel"
+import { dateBefore, defaultRecentRange, displayedDates, environmentLabels, propertyLabels, recentRanges } from "./analyticsModel"
 import type { EventDefinition } from "./analyticsModel"
 import type { AdminPage } from "../adminRoute"
 import { AdminIcon } from "../components/AdminIcon"
@@ -14,7 +14,7 @@ export function CommonFilters({ page, query, href }: Props) {
   const queryKey = query.toString()
   const [customDraft, setCustomDraft] = useState<string>()
   const [dateError, setDateError] = useState("")
-  const range = query.get("range") ?? (query.has("from") ? "custom" : "30")
+  const range = query.get("range") ?? (query.has("from") || query.has("to") ? "custom" : String(defaultRecentRange))
   const custom = customDraft === queryKey || (range === "custom" && customDraft !== "closed:" + queryKey)
   const supportsPlatform = page !== "travel" && page !== "collection"
   return <div className="admin-query" role="group" aria-label="조회 필터">
@@ -22,11 +22,11 @@ export function CommonFilters({ page, query, href }: Props) {
       <div className="admin-range" role="group" aria-label="기간">
         <AdminIcon name="holidays" />
         <div className="admin-segments">
-          {[7, 30, 90].map(days => <button type="button" key={days} aria-label={`최근 ${days}일`}
+          {recentRanges.map(days => <button type="button" key={days} aria-label={`최근 ${days}일`}
             aria-pressed={!custom && range === String(days)} onClick={() => {
               setCustomDraft(undefined)
               setDateError("")
-              setQuery(href, { range: String(days), from: dateBefore(days), to: dateBefore(1) })
+              setQuery(href, { range: String(days), from: "", to: "" })
             }}>{days}일</button>)}
           <button type="button" aria-expanded={custom} aria-controls="admin-custom-range" onClick={() => {
             setDateError("")

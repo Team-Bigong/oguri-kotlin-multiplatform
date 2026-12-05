@@ -404,7 +404,9 @@
 .admin-auth-brand { display: grid; justify-items: start; gap: 12px; margin-bottom: 8px; }
 .admin-auth-brand img { border-radius: var(--admin-control-radius); }
 .admin-auth h1 { font-size: 1.6rem; margin: 0; letter-spacing: -.02em; }
-.admin-auth label input { width: 100%; }
+.admin-auth label input:not([type=checkbox]) { width: 100%; }
+.admin-auth .admin-auth-remember { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+.admin-auth-remember input { width: 18px; height: 18px; flex: none; }
 
 button.admin-action-button {
   border: 1px solid #086758;

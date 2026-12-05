@@ -8,6 +8,7 @@ import { useDestinationImageFormActions } from "./hooks/useDestinationImageFormA
 import { useDestinationImageCrop } from "./hooks/useDestinationImageCrop"
 import { AdminShell } from "./AdminShell"
 import { AnalyticsPage } from "./analytics/AnalyticsPage"
+import { dateBefore } from "./analytics/analyticsModel"
 import { adminPath, interceptAdminLink, managePage, useAdminRoute } from "./adminRoute"
 import type { AdminTab } from "./types/adminLocalTypes"
 
@@ -21,7 +22,11 @@ export const AdminApp = (): React.JSX.Element => {
     isAuthenticated,
     loginUsername,
     loginPassword,
+    rememberMe,
+    sessionLoading,
     loginLoading,
+    logoutLoading,
+    logoutError,
     loading,
     noticeMessage,
     errorMessage,
@@ -45,6 +50,7 @@ export const AdminApp = (): React.JSX.Element => {
     filteredCountries,
     setLoginUsername,
     setLoginPassword,
+    setRememberMe,
     setDestinationListSearchKeyword,
     setMemberListSearchKeyword,
     setHolidayListSearchKeyword,
@@ -70,6 +76,26 @@ export const AdminApp = (): React.JSX.Element => {
     loadDestinationToForm,
     loadCountryToForm
   } = useAdminDataManagement(managementTab)
+
+  React.useEffect(() => {
+    if (!isAuthenticated) return
+    let lastDay = dateBefore(0)
+    const refreshOnNewDay = () => {
+      if (document.visibilityState !== "visible") return
+      const today = dateBefore(0)
+      if (today === lastDay) return
+      lastDay = today
+      setAnalyticsRefresh(value => value + 1)
+    }
+    window.addEventListener("focus", refreshOnNewDay)
+    window.addEventListener("pageshow", refreshOnNewDay)
+    document.addEventListener("visibilitychange", refreshOnNewDay)
+    return () => {
+      window.removeEventListener("focus", refreshOnNewDay)
+      window.removeEventListener("pageshow", refreshOnNewDay)
+      document.removeEventListener("visibilitychange", refreshOnNewDay)
+    }
+  }, [isAuthenticated])
 
   const {
     activeUploadTaskCount,
@@ -117,10 +143,13 @@ export const AdminApp = (): React.JSX.Element => {
       <AdminLoginView
         loginUsername={loginUsername}
         loginPassword={loginPassword}
+        rememberMe={rememberMe}
+        sessionLoading={sessionLoading}
         loginLoading={loginLoading}
         errorMessage={errorMessage}
         onChangeUsername={setLoginUsername}
         onChangePassword={setLoginPassword}
+        onChangeRememberMe={setRememberMe}
         onSubmit={() => {
           void submitAdminLogin()
         }}
@@ -129,7 +158,8 @@ export const AdminApp = (): React.JSX.Element => {
   }
 
   return (
-    <AdminShell page={route.page} href={route.href} onLogout={submitAdminLogout}
+    <AdminShell page={route.page} href={route.href} logoutLoading={logoutLoading} logoutError={logoutError}
+      onLogout={() => { void submitAdminLogout() }}
       onRefresh={() => managementTab ? void loadAll() : setAnalyticsRefresh(value => value + 1)}>
       {managementTab ? <div className="admin-manage">
       {managementTab === "members" && <a href={route.href(adminPath("users"))} onClick={interceptAdminLink}>사용자 분석</a>}
