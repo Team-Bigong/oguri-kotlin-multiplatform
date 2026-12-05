@@ -22,7 +22,11 @@ export const AdminApp = (): React.JSX.Element => {
     isAuthenticated,
     loginUsername,
     loginPassword,
+    rememberMe,
+    sessionLoading,
     loginLoading,
+    logoutLoading,
+    logoutError,
     loading,
     noticeMessage,
     errorMessage,
@@ -46,6 +50,7 @@ export const AdminApp = (): React.JSX.Element => {
     filteredCountries,
     setLoginUsername,
     setLoginPassword,
+    setRememberMe,
     setDestinationListSearchKeyword,
     setMemberListSearchKeyword,
     setHolidayListSearchKeyword,
@@ -138,10 +143,13 @@ export const AdminApp = (): React.JSX.Element => {
       <AdminLoginView
         loginUsername={loginUsername}
         loginPassword={loginPassword}
+        rememberMe={rememberMe}
+        sessionLoading={sessionLoading}
         loginLoading={loginLoading}
         errorMessage={errorMessage}
         onChangeUsername={setLoginUsername}
         onChangePassword={setLoginPassword}
+        onChangeRememberMe={setRememberMe}
         onSubmit={() => {
           void submitAdminLogin()
         }}
@@ -150,7 +158,8 @@ export const AdminApp = (): React.JSX.Element => {
   }
 
   return (
-    <AdminShell page={route.page} href={route.href} onLogout={submitAdminLogout}
+    <AdminShell page={route.page} href={route.href} logoutLoading={logoutLoading} logoutError={logoutError}
+      onLogout={() => { void submitAdminLogout() }}
       onRefresh={() => managementTab ? void loadAll() : setAnalyticsRefresh(value => value + 1)}>
       {managementTab ? <div className="admin-manage">
       {managementTab === "members" && <a href={route.href(adminPath("users"))} onClick={interceptAdminLink}>사용자 분석</a>}

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import type { ReactNode } from "react"
+import { adminAuthCopy } from "./adminAuthCopy"
 import { adminPath, adminTitle, interceptAdminLink, navigation } from "./adminRoute"
 import type { AdminPage } from "./adminRoute"
 import { AdminIcon } from "./components/AdminIcon"
@@ -10,10 +11,12 @@ type Props = {
   href: (path: string, preserve?: boolean) => string
   onRefresh: () => void
   onLogout: () => void
+  logoutLoading: boolean
+  logoutError: string
   children: ReactNode
 }
 
-export function AdminShell({ page, href, onRefresh, onLogout, children }: Props) {
+export function AdminShell({ page, href, onRefresh, onLogout, logoutLoading, logoutError, children }: Props) {
   const [expanded, setExpanded] = useState(false)
   const heading = useRef<HTMLHeadingElement>(null)
   const menu = useRef<HTMLButtonElement>(null)
@@ -75,9 +78,12 @@ export function AdminShell({ page, href, onRefresh, onLogout, children }: Props)
           <h1 tabIndex={-1} ref={heading}>{adminTitle(page)}</h1>
           <div className="admin-actions admin-header-actions">
             <button type="button" onClick={onRefresh}><AdminIcon name="refresh" /><span>새로고침</span></button>
-            <button type="button" onClick={onLogout}><AdminIcon name="logout" /><span>로그아웃</span></button>
+            <button type="button" onClick={onLogout} disabled={logoutLoading}>
+              <AdminIcon name="logout" /><span>{logoutLoading ? adminAuthCopy.logoutPending : "로그아웃"}</span>
+            </button>
           </div>
         </header>
+        {logoutError && <p role="alert" className="admin-warning">{logoutError}</p>}
         {children}
       </main>
     </div>
