@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react"
+import { recentRange } from "./analytics/analyticsModel"
 
 export const navigation = [
   { label: "분석", pages: [
@@ -29,13 +30,26 @@ const readRoute = () => {
   const normalized = path.replace(/\/$/, "")
   const reportId = /^\/admin\/analytics\/reports\/([a-f0-9-]{36})$/i.exec(normalized)?.[1]
   const page = reportId ? "reports" : adminPages.find(([value]) => adminPath(value) === normalized)?.[0] ?? "overview"
-  return { page, reportId, hashMode, query: new URLSearchParams(query) }
+  const filters = new URLSearchParams(query)
+  let canonicalHref: string | undefined
+  if (recentRange(filters) !== undefined && (filters.has("from") || filters.has("to"))) {
+    filters.delete("from")
+    filters.delete("to")
+    const { pathname, search } = window.location
+    canonicalHref = hashMode ? `${pathname}${search}#${path}?${filters}` : `${path}?${filters}${hash}`
+  }
+  return { page, reportId, hashMode, query: filters, canonicalHref }
 }
 
 export const useAdminRoute = () => {
   const [state, setState] = useState(readRoute)
   useEffect(() => {
-    const update = () => setState(readRoute())
+    const update = () => {
+      const route = readRoute()
+      if (route.canonicalHref) window.history.replaceState(window.history.state, "", route.canonicalHref)
+      setState(route)
+    }
+    update()
     window.addEventListener("popstate", update)
     window.addEventListener("hashchange", update)
     return () => {
@@ -58,7 +72,7 @@ export const useAdminRoute = () => {
     const parameters = filters.toString()
     return `${state.hashMode ? "/#" : ""}${basePath}${parameters ? `?${parameters}` : ""}`
   }
-  return { ...state, href }
+  return { page: state.page, reportId: state.reportId, query: state.query, href }
 }
 
 export const navigateAdmin = (href: string) => {

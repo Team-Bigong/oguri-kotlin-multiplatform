@@ -50,7 +50,8 @@ web/
 - 어드민 로그인 API는 `POST /api/admin/v1/auth/login`이다.
 - 로그인 응답의 `accessToken`을 `sessionStorage`의 `oguri_admin_access_token`에 저장한다.
 - 이후 어드민 API 요청에는 `Authorization: Bearer {token}`을 주입한다.
-- `401`이 포함된 API 에러를 받으면 token을 지우고 로그인 화면으로 되돌린다.
+- 자동 로그인을 선택하면 서버가 30일짜리 암호화 쿠키를 발급한다. 브라우저를 다시 열거나 액세스 토큰이 만료되면 `POST /api/admin/v1/auth/session`으로 새 토큰을 받는다. 세션을 복원할 수 없으면 로그인 화면으로 돌아간다.
+- `POST /api/admin/v1/auth/logout`은 서버의 자동 로그인 세션을 폐기하고 브라우저 쿠키를 만료시킨다.
 - 서버 어드민 컨트롤러는 `@Hidden`으로 Swagger에 노출하지 않는다.
 
 ## 어드민 UI 레이아웃
@@ -174,11 +175,13 @@ web/
 - `ADMIN_PASSWORD`
 - `ADMIN_SESSION_SECRET`
 - `ADMIN_SESSION_VALIDITY_SECONDS`
+- `ADMIN_AUTH_ALLOWED_ORIGINS`는 쿠키를 사용하는 어드민 인증 요청의 출처 목록이다. 기본값은 `https://www.oguri.kr,https://oguri.kr`이다.
 - `ANALYTICS_COLLECTION_ENABLED`는 자체 수집을 제어한다. 기본값은 `true`다.
 - `ANALYTICS_TEST_RUN_CODE`는 검증 서버에서 테스트 이벤트를 수신하고 조회할 때만 설정한다.
 
 ### 웹 변수
 - `VITE_API_BASE_URL`
+  - 운영 자동 로그인은 웹과 API가 같은 사이트에서 HTTPS로 제공되어야 한다. 운영 API는 `https://api.oguri.kr`을 사용한다. 로컬에서는 웹·API 주소의 호스트를 모두 `localhost`로 맞추고 웹 주소를 `ADMIN_AUTH_ALLOWED_ORIGINS`에 넣는다.
 - `VITE_FIREBASE_API_KEY`
 - `VITE_FIREBASE_AUTH_DOMAIN`
 - `VITE_FIREBASE_PROJECT_ID`

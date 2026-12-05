@@ -1,8 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react"
-import { ADMIN_SESSION_EXPIRED, ApiError, adminApiClient, adminErrorText, clearAdminAccessToken, getAdminAccessToken, setAdminAccessToken } from "../../../lib/apiClient"
-import { deleteImageFromFirebaseStorageByUrl } from "../../../lib/firebase"
 import {
-  AdminLoginResponse,
+  ADMIN_SESSION_EXPIRED, ApiError, adminApiClient, adminAuthApi, adminErrorText, clearAdminAccessToken,
+  getAdminAccessToken, getAdminSessionVersion, restoreAdminSession, setAdminAccessToken
+} from "../../../lib/apiClient"
+import { deleteImageFromFirebaseStorageByUrl } from "../../../lib/firebase"
+import { adminAuthCopy } from "../adminAuthCopy"
+import {
   Country,
   CountryUpsertRequest,
   Destination,
@@ -39,7 +42,11 @@ type UseAdminDataManagementResult = {
   isAuthenticated: boolean
   loginUsername: string
   loginPassword: string
+  rememberMe: boolean
+  sessionLoading: boolean
   loginLoading: boolean
+  logoutLoading: boolean
+  logoutError: string
   loading: boolean
   noticeMessage: string
   errorMessage: string
@@ -63,6 +70,7 @@ type UseAdminDataManagementResult = {
   filteredCountries: Country[]
   setLoginUsername: React.Dispatch<React.SetStateAction<string>>
   setLoginPassword: React.Dispatch<React.SetStateAction<string>>
+  setRememberMe: React.Dispatch<React.SetStateAction<boolean>>
   setDestinationListSearchKeyword: React.Dispatch<React.SetStateAction<string>>
   setMemberListSearchKeyword: React.Dispatch<React.SetStateAction<string>>
   setHolidayListSearchKeyword: React.Dispatch<React.SetStateAction<string>>
@@ -75,7 +83,7 @@ type UseAdminDataManagementResult = {
   setErrorMessage: React.Dispatch<React.SetStateAction<string>>
   loadAll: () => Promise<void>
   submitAdminLogin: () => Promise<void>
-  submitAdminLogout: () => void
+  submitAdminLogout: () => Promise<void>
   submitDestination: () => Promise<void>
   deleteDestination: (destinationId: number) => Promise<void>
   submitMember: () => Promise<void>
@@ -90,10 +98,14 @@ type UseAdminDataManagementResult = {
 }
 
 export const useAdminDataManagement = (activeTab: AdminTab | null): UseAdminDataManagementResult => {
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(getAdminAccessToken().length > 0)
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => Boolean(getAdminAccessToken()))
+  const [sessionLoading, setSessionLoading] = useState<boolean>(() => !getAdminAccessToken())
   const [loginUsername, setLoginUsername] = useState<string>("")
   const [loginPassword, setLoginPassword] = useState<string>("")
+  const [rememberMe, setRememberMe] = useState<boolean>(false)
   const [loginLoading, setLoginLoading] = useState<boolean>(false)
+  const [logoutLoading, setLogoutLoading] = useState<boolean>(false)
+  const [logoutError, setLogoutError] = useState<string>("")
 
   const [loading, setLoading] = useState<boolean>(false)
   const [noticeMessage, setNoticeMessage] = useState<string>("")
@@ -197,8 +209,8 @@ export const useAdminDataManagement = (activeTab: AdminTab | null): UseAdminData
 
   const loadAll = useCallback(async (signal?: AbortSignal) => {
     if (!isAuthenticated || !activeTab) return
-    const token = getAdminAccessToken()
-    const active = () => !signal?.aborted && getAdminAccessToken() === token
+    const sessionVersion = getAdminSessionVersion()
+    const active = () => !signal?.aborted && getAdminSessionVersion() === sessionVersion
     setLoading(true)
     setErrorMessage("")
     try {
@@ -244,6 +256,20 @@ export const useAdminDataManagement = (activeTab: AdminTab | null): UseAdminData
   }, [loadAll])
 
   useEffect(() => {
+    if (getAdminAccessToken()) {
+      setIsAuthenticated(true)
+      setSessionLoading(false)
+      return
+    }
+    let active = true
+    void restoreAdminSession()
+      .then(token => { if (active && token) setIsAuthenticated(true) })
+      .catch(() => undefined)
+      .finally(() => { if (active) setSessionLoading(false) })
+    return () => { active = false }
+  }, [])
+
+  useEffect(() => {
     const expire = () => {
       setIsAuthenticated(false)
       setErrorMessage("로그인 시간이 지났어요. 다시 로그인해 주세요.")
@@ -262,16 +288,11 @@ export const useAdminDataManagement = (activeTab: AdminTab | null): UseAdminData
     setErrorMessage("")
 
     try {
-      const response = await adminApiClient.postPublic<AdminLoginResponse>(
-        "/api/admin/v1/auth/login",
-        {
-          username: loginUsername.trim(),
-          password: loginPassword
-        }
-      )
+      const response = await adminAuthApi.login({ username: loginUsername.trim(), password: loginPassword, rememberMe })
       setAdminAccessToken(response.accessToken)
       setIsAuthenticated(true)
       setLoginPassword("")
+      setRememberMe(false)
       setNoticeMessage("")
     } catch (error) {
       setErrorMessage(error instanceof ApiError && error.status === 401
@@ -280,18 +301,28 @@ export const useAdminDataManagement = (activeTab: AdminTab | null): UseAdminData
     } finally {
       setLoginLoading(false)
     }
-  }, [loginPassword, loginUsername])
+  }, [loginPassword, loginUsername, rememberMe])
 
-  const submitAdminLogout = useCallback(() => {
-    clearAdminAccessToken()
-    setIsAuthenticated(false)
-    setCountries([])
-    setDestinations([])
-    setMembers([])
-    setPublicHolidays([])
-    setNoticeMessage("로그아웃했어요.")
-    setErrorMessage("")
-  }, [])
+  const submitAdminLogout = useCallback(async () => {
+    if (logoutLoading) return
+    setLogoutLoading(true)
+    setLogoutError("")
+    try {
+      await adminAuthApi.logout()
+      clearAdminAccessToken()
+      setIsAuthenticated(false)
+      setCountries([])
+      setDestinations([])
+      setMembers([])
+      setPublicHolidays([])
+      setNoticeMessage("로그아웃했어요.")
+      setErrorMessage("")
+    } catch {
+      setLogoutError(adminAuthCopy.logoutFailed)
+    } finally {
+      setLogoutLoading(false)
+    }
+  }, [logoutLoading])
 
   const createDestinationPayload = useCallback((state: DestinationFormState): DestinationUpsertRequest => {
     const parseMonth = (value: string): number | null => {
@@ -661,7 +692,11 @@ export const useAdminDataManagement = (activeTab: AdminTab | null): UseAdminData
     isAuthenticated,
     loginUsername,
     loginPassword,
+    rememberMe,
+    sessionLoading,
     loginLoading,
+    logoutLoading,
+    logoutError,
     loading,
     noticeMessage,
     errorMessage,
@@ -685,6 +720,7 @@ export const useAdminDataManagement = (activeTab: AdminTab | null): UseAdminData
     filteredCountries,
     setLoginUsername,
     setLoginPassword,
+    setRememberMe,
     setDestinationListSearchKeyword,
     setMemberListSearchKeyword,
     setHolidayListSearchKeyword,

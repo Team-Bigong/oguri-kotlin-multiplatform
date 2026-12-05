@@ -46,19 +46,39 @@ export const numberText = (value: number) => new Intl.NumberFormat("ko-KR", { ma
 export const instantText = (value: string) => new Intl.DateTimeFormat("ko-KR", {
   dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Seoul",
 }).format(new Date(value))
-export const dateBefore = (days: number): string => {
-  const today = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: "Asia/Seoul" }).format(new Date())
+export const recentRanges = [7, 30, 90] as const
+export const defaultRecentRange = 30
+const seoulDate = new Intl.DateTimeFormat("en-CA", {
+  year: "numeric", month: "2-digit", day: "2-digit", timeZone: "Asia/Seoul",
+})
+
+export const dateBefore = (days: number, now = new Date()): string => {
+  const parts = seoulDate.formatToParts(now)
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find(item => item.type === type)?.value
+  const today = `${part("year")}-${part("month")}-${part("day")}`
   const date = new Date(today + "T00:00:00Z")
   date.setUTCDate(date.getUTCDate() - days)
   return date.toISOString().slice(0, 10)
 }
-export const displayedDates = (query: URLSearchParams) => ({
-  from: query.get("from") ?? dateBefore(30),
-  to: query.get("to") ?? dateBefore(1),
-})
-export const requestQuery = (query: URLSearchParams) => {
+export const recentRange = (query: URLSearchParams) =>
+  recentRanges.find(days => String(days) === query.get("range"))
+
+export const displayedDates = (query: URLSearchParams, now = new Date()) => {
+  const days = recentRange(query)
+  if (days !== undefined) return { from: dateBefore(days, now), to: dateBefore(1, now) }
+  return {
+    from: query.get("from") ?? dateBefore(defaultRecentRange, now),
+    to: query.get("to") ?? dateBefore(1, now),
+  }
+}
+
+export const requestQuery = (query: URLSearchParams, dates: ReturnType<typeof displayedDates>) => {
   const copy = new URLSearchParams(query)
   ;["range", "subject", "type", "anchor"].forEach(key => copy.delete(key))
+  if (recentRange(query) !== undefined || (!copy.has("from") && !copy.has("to"))) {
+    copy.set("from", dates.from)
+    copy.set("to", dates.to)
+  }
   return copy.toString()
 }
 export const showCell = (value: Cell, unit?: string | null, state?: string) => {
