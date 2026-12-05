@@ -266,6 +266,7 @@ internal fun TravelPlanRoute(
             state = state,
             plan = plan,
             onQuery = { viewModel.searchPlaces(it, language) },
+            loadPhotoUrl = { resourceName -> viewModel.loadPlacePhotoUrl(plan.summary.id, resourceName) },
             onSelectPlace = viewModel::selectPlace,
             onSelectCategory = viewModel::selectPlaceCategory,
             onAdd = viewModel::addSelectedPlace,

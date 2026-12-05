@@ -33,6 +33,7 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -46,6 +47,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -53,9 +55,19 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.CachePolicy
+import coil3.request.ImageRequest
 import com.bigong.oguri.core.designsystem.Neutral100
 import com.bigong.oguri.core.designsystem.Neutral40
 import com.bigong.oguri.core.designsystem.OguriTheme
@@ -82,6 +94,7 @@ internal fun TravelPlaceSearchSheet(
     state: TravelPlannerUiState,
     plan: TravelPlan,
     onQuery: (String) -> Unit,
+    loadPhotoUrl: suspend (String) -> String?,
     onSelectPlace: (String) -> Unit,
     onSelectCategory: (TravelVisitCategory?) -> Unit,
     onAdd: (String) -> Unit,
@@ -282,8 +295,8 @@ internal fun TravelPlaceSearchSheet(
                                 }
                             }
                             item(key = "place-search-results") {
-                                key(search.query, state.searchCity) {
-                                    TravelPlaceSearchResults(search.results, selected, canEdit) { place ->
+                                key(plan.summary.id, search.query, state.searchCity) {
+                                    TravelPlaceSearchResults(search.results, selected, canEdit, loadPhotoUrl) { place ->
                                         sheetFocus.clearFocus(force = true)
                                         sheetKeyboard?.hide()
                                         onSelectPlace(place.id)
@@ -445,6 +458,7 @@ private fun TravelPlaceSearchResults(
     places: List<TravelPlace>,
     selected: TravelPlace?,
     enabled: Boolean,
+    loadPhotoUrl: suspend (String) -> String?,
     onSelect: (TravelPlace) -> Unit,
 ) {
     val colors = OguriTheme.colors
@@ -462,6 +476,13 @@ private fun TravelPlaceSearchResults(
         LazyColumn(Modifier.fillMaxWidth()) {
             items(places, key = TravelPlace::id) { place ->
                 val checked = selected?.id == place.id
+                val resourceName = place.photo?.resourceName
+                val currentLoadPhotoUrl by rememberUpdatedState(loadPhotoUrl)
+                var imageUrl by remember(resourceName) { mutableStateOf<String?>(null) }
+                LaunchedEffect(resourceName) {
+                    imageUrl = resourceName?.let { currentLoadPhotoUrl(it) }
+                }
+                var photoLoaded by remember(imageUrl) { mutableStateOf(false) }
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = rowHeight).clip(RoundedCornerShape(8.dp))
                         .background(if (checked) OguriTheme.colors.mintContainer else Color.Transparent)
@@ -471,10 +492,14 @@ private fun TravelPlaceSearchResults(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    TravelPlaceSearchThumbnail(imageUrl, photoLoaded) { photoLoaded = it }
                     Column(Modifier.weight(1f)) {
                         Text(place.name, style = nameStyle, color = Neutral100)
                         place.address?.let {
                             Text(it, style = addressStyle, color = colors.textTertiary, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        }
+                        if (photoLoaded) {
+                            place.photo?.attributions?.takeIf { it.isNotEmpty() }?.let { TravelPlacePhotoAttributions(it) }
                         }
                     }
                     TravelSearchSelectionMark(checked)
@@ -484,6 +509,58 @@ private fun TravelPlaceSearchResults(
             }
         }
     }
+}
+
+@Composable
+private fun TravelPlaceSearchThumbnail(imageUrl: String?, photoLoaded: Boolean, onPhotoLoaded: (Boolean) -> Unit) {
+    val colors = OguriTheme.colors
+    Box(
+        modifier = Modifier.size(width = 48.dp, height = 40.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .background(colors.borderSubtle),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (!photoLoaded) {
+            Icon(painterResource(Res.drawable.ic_travel_pin), null, Modifier.size(18.dp), tint = colors.textTertiary)
+        }
+        if (imageUrl != null) {
+            val platformContext = LocalPlatformContext.current
+            val request = remember(imageUrl, platformContext) {
+                ImageRequest.Builder(platformContext)
+                    .data(imageUrl)
+                    .memoryCachePolicy(CachePolicy.DISABLED)
+                    .diskCachePolicy(CachePolicy.DISABLED)
+                    .build()
+            }
+            AsyncImage(
+                model = request,
+                contentDescription = null,
+                modifier = Modifier.matchParentSize(),
+                contentScale = ContentScale.Crop,
+                onSuccess = { onPhotoLoaded(true) },
+                onError = { onPhotoLoaded(false) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun TravelPlacePhotoAttributions(attributions: List<TravelPlaceAttribution>) {
+    val links = remember(attributions) {
+        buildAnnotatedString {
+            val linkStyles = TextLinkStyles(style = SpanStyle(textDecoration = TextDecoration.Underline))
+            attributions.distinct().forEachIndexed { index, attribution ->
+                if (index > 0) append(" · ")
+                val uri = attribution.providerUri
+                if (uri == null) {
+                    append(attribution.provider)
+                } else {
+                    withLink(LinkAnnotation.Url(uri, linkStyles)) { append(attribution.provider) }
+                }
+            }
+        }
+    }
+    Text(links, color = OguriTheme.colors.textTertiary, style = travelTextStyle(11, 13))
 }
 
 @Composable

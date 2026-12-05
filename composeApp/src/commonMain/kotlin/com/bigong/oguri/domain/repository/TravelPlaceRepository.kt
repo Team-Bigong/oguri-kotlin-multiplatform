@@ -21,6 +21,8 @@ interface TravelPlaceRepository {
         language: String,
     ): List<TravelPlace>
 
+    suspend fun photoUrl(planId: String, resourceName: String): String? = null
+
     suspend fun forPlan(
         planId: String,
         language: String,
