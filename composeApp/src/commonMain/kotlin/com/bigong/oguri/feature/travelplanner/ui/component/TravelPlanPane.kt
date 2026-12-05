@@ -51,7 +51,6 @@ import oguri.composeapp.generated.resources.ic_travel_chevron_up
 import oguri.composeapp.generated.resources.ic_travel_map
 import oguri.composeapp.generated.resources.travel_map_fit
 import oguri.composeapp.generated.resources.travel_map_hide
-import oguri.composeapp.generated.resources.travel_map_sequence
 import oguri.composeapp.generated.resources.travel_map_show
 import oguri.composeapp.generated.resources.travel_map_list_available
 import oguri.composeapp.generated.resources.travel_map_unavailable
@@ -75,14 +74,13 @@ internal fun TravelPlanPane(
     val density = LocalDensity.current
     var mapExpanded by rememberSaveable { mutableStateOf(true) }
     var statusHeight by remember(density) { mutableIntStateOf(0) }
-    var legendHeight by remember(density) { mutableIntStateOf(with(density) { 32.dp.roundToPx() }) }
     var mapUnavailable by remember { mutableStateOf(false) }
     var mapAttempt by remember { mutableIntStateOf(0) }
     BoxWithConstraints(modifier) {
-        val chromeHeight = with(density) {
-            (statusHeight + if (scene.lines.isNotEmpty()) legendHeight else 0).toDp()
-        }
-        val maxMapHeight = (maxHeight - chromeHeight - (112 * density.fontScale).dp).coerceAtLeast(0.dp)
+        val statusHeightDp = with(density) { statusHeight.toDp() }
+        val mapBottomSpacing = 8.dp
+        val maxMapHeight = (maxHeight - statusHeightDp - mapBottomSpacing - (112 * density.fontScale).dp)
+            .coerceAtLeast(0.dp)
         val canShowMap = !hideMap && maxMapHeight >= 120.dp
         val showMap = canShowMap && mapExpanded
         val mapHeight = ((maxWidth - TravelMapHorizontalPadding * 2).coerceAtLeast(0.dp) / TRAVEL_MAP_ASPECT_RATIO)
@@ -150,16 +148,8 @@ internal fun TravelPlanPane(
                                     }
                                 }
                             }
-                            if (scene.lines.isNotEmpty()) {
-                                Text(
-                                    stringResource(Res.string.travel_map_sequence),
-                                    modifier = Modifier.fillMaxWidth().onSizeChanged { legendHeight = it.height }
-                                        .padding(horizontal = 24.dp, vertical = 4.dp),
-                                    color = OguriTheme.colors.textTertiary,
-                                    style = OguriTheme.typography.labelSmall,
-                                )
-                            }
                         }
+                        Spacer(Modifier.height(mapBottomSpacing))
                     }
                 }
                 AnimatedVisibility(
