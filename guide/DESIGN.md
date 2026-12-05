@@ -339,7 +339,6 @@ sRGB 상대 휘도로 계산한 정적 토큰 비교다. 아래의 충족·미�
 | 저장 여행지 없음 | 아직 담아둔 여행지가 없어요. | 현재 `mypage_empty_saved_place` |
 | 플래너 첫 장소 | 가고 싶은 곳부터 담아볼까요? | `travel_empty_day` |
 | 플래너 저장 상태 | 저장됨 / 저장하지 못했어요 | `travel_saved_status`, `travel_save_failed_label` |
-| 방문 순서 | 연결선은 방문 순서를 보여줘요. | `travel_map_sequence`. 거리 레이블은 직선거리 |
 | 공동 변경 | 최근 변경 | 수정 시점이나 여행 관리에서 열기 |
 
 ### 리소스·숫자·시간

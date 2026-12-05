@@ -13,6 +13,7 @@ import com.bigong.oguri.data.remote.model.request.TravelDetailsRequest
 import com.bigong.oguri.data.remote.model.request.TravelInviteRequest
 import com.bigong.oguri.data.remote.model.request.TravelOwnershipRequest
 import com.bigong.oguri.data.remote.model.request.TravelPlaceBatchRequest
+import com.bigong.oguri.data.remote.model.request.TravelPlacePhotoRequest
 import com.bigong.oguri.data.remote.model.request.TravelPlaceSearchRequest
 import com.bigong.oguri.data.remote.model.request.TravelPlanCommandRequest
 import com.bigong.oguri.data.remote.model.response.IssuedTravelInviteResponse
@@ -22,6 +23,7 @@ import com.bigong.oguri.data.remote.model.response.TravelCityTimeZoneResponse
 import com.bigong.oguri.data.remote.model.response.TravelDayPlacesResponse
 import com.bigong.oguri.data.remote.model.response.TravelInvitePreviewResponse
 import com.bigong.oguri.data.remote.model.response.TravelMembersResponse
+import com.bigong.oguri.data.remote.model.response.TravelPlacePhotoMediaResponse
 import com.bigong.oguri.data.remote.model.response.TravelPlaceResponse
 import com.bigong.oguri.data.remote.model.response.TravelPlanResponse
 import com.bigong.oguri.data.remote.model.response.TravelPlanResumeResponse
@@ -164,8 +166,18 @@ internal class KtorTravelPlanRemoteDataSource(
                 .post("$BASE_URL$TRIPS_PATH/$planId/places/search") {
                     attributes.put(RequestAccessToken, token)
                     contentType(ContentType.Application.Json)
-                    setBody(TravelPlaceSearchRequest(query, language, city))
+                    setBody(TravelPlaceSearchRequest(query, language, city, includePhoto = true))
                 }.body()
+        }
+
+    suspend fun placePhotoUrl(planId: String, resourceName: String): String? =
+        authRequestExecutor.executeForSession(sessionVersion) { token ->
+            val response = httpClient.post("$BASE_URL$TRIPS_PATH/$planId/places/photo") {
+                attributes.put(RequestAccessToken, token)
+                contentType(ContentType.Application.Json)
+                setBody(TravelPlacePhotoRequest(resourceName))
+            }
+            if (response.status == HttpStatusCode.NoContent) null else response.body<TravelPlacePhotoMediaResponse>().imageUrl
         }
 
     suspend fun planPlaces(

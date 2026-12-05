@@ -4,6 +4,7 @@ import com.bigong.oguri.domain.model.TravelCitySuggestion
 import com.bigong.oguri.domain.model.TravelCoordinates
 import com.bigong.oguri.domain.model.TravelPlace
 import com.bigong.oguri.domain.model.TravelPlaceAttribution
+import com.bigong.oguri.domain.model.TravelPlacePhoto
 import com.bigong.oguri.domain.model.TravelVisitCategory
 import kotlinx.serialization.Serializable
 
@@ -16,6 +17,7 @@ internal data class TravelPlaceResponse(
     val longitude: Double?,
     val attributions: List<TravelPlaceAttributionResponse>,
     val suggestedCategory: TravelVisitCategory? = null,
+    val photo: TravelPlacePhotoResponse? = null,
 ) {
     fun toDomain(): TravelPlace =
         TravelPlace(
@@ -25,8 +27,21 @@ internal data class TravelPlaceResponse(
             coordinates = if (latitude != null && longitude != null) TravelCoordinates(latitude, longitude) else null,
             attributions = attributions.map { TravelPlaceAttribution(it.provider, it.providerUri) },
             suggestedCategory = suggestedCategory,
+            photo = photo?.toDomain(),
         )
 }
+
+@Serializable
+internal data class TravelPlacePhotoResponse(
+    val resourceName: String,
+    val attributions: List<TravelPlaceAttributionResponse>,
+) {
+    fun toDomain(): TravelPlacePhoto =
+        TravelPlacePhoto(resourceName, attributions.map { TravelPlaceAttribution(it.provider, it.providerUri) })
+}
+
+@Serializable
+internal data class TravelPlacePhotoMediaResponse(val imageUrl: String)
 
 @Serializable
 internal data class TravelPlaceAttributionResponse(

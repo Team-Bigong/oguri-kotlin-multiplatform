@@ -164,6 +164,9 @@ class DefaultTravelPlanRepository internal constructor(
         language: String,
     ): List<TravelPlace> = request { remote.searchPlaces(planId, query, language).map { it.toDomain() } }
 
+    override suspend fun photoUrl(planId: String, resourceName: String): String? =
+        request { remote.placePhotoUrl(planId, resourceName) }
+
     override suspend fun forPlan(
         planId: String,
         language: String,
