@@ -22,7 +22,7 @@ class AdminAuthInterceptor(
         if (request.method == HttpMethod.OPTIONS.name()) {
             return true
         }
-        if (request.requestURI == ADMIN_LOGIN_PATH && request.method == HttpMethod.POST.name()) {
+        if (request.method == HttpMethod.POST.name() && request.requestURI in BROWSER_AUTH_PATHS) {
             return true
         }
 
@@ -43,6 +43,7 @@ class AdminAuthInterceptor(
     private companion object {
         private const val AUTHORIZATION_HEADER_NAME = "Authorization"
         private const val BEARER_TOKEN_PREFIX = "Bearer "
-        private const val ADMIN_LOGIN_PATH = "/api/admin/v1/auth/login"
+        private val BROWSER_AUTH_PATHS =
+            setOf("/api/admin/v1/auth/login", "/api/admin/v1/auth/session", "/api/admin/v1/auth/logout")
     }
 }
