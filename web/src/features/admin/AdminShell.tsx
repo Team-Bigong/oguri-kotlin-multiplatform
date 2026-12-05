@@ -7,7 +7,7 @@ import "./styles/adminShell.css"
 
 type Props = {
   page: AdminPage
-  href: (path: string) => string
+  href: (path: string, preserve?: boolean) => string
   onRefresh: () => void
   onLogout: () => void
   children: ReactNode
@@ -39,7 +39,15 @@ export function AdminShell({ page, href, onRefresh, onLogout, children }: Props)
         menu.current?.focus()
       }}>
         <div className="admin-brand">
-          <a href={href("/admin")} aria-label="오구리 어드민" onClick={interceptAdminLink}>
+          <a href={href(adminPath("overview"), false)} aria-label="오구리 어드민" onClick={event => {
+            interceptAdminLink(event)
+            if (!event.defaultPrevented || page !== "overview") return
+
+            setExpanded(false)
+            window.scrollTo(0, 0)
+            heading.current?.focus({ preventScroll: true })
+            onRefresh()
+          }}>
             <img src="/assets/official/app-icon.png" alt="" width="34" height="34" />
             <span className="admin-brand-name">오구리 <small>어드민</small></span>
           </a>
