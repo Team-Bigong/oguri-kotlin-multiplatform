@@ -76,6 +76,7 @@ admin:
     password: ${ADMIN_PASSWORD:}
     session-secret: ${ADMIN_SESSION_SECRET:}
     session-validity-seconds: ${ADMIN_SESSION_VALIDITY_SECONDS:28800}
+    auth-allowed-origins: ${ADMIN_AUTH_ALLOWED_ORIGINS:https://www.oguri.kr,https://oguri.kr}
 
 analytics:
     collection:
