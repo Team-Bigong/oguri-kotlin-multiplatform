@@ -692,6 +692,13 @@ class TravelPlannerViewModel(
             }
     }
 
+    internal suspend fun loadPlacePhotoUrl(planId: String, resourceName: String): String? =
+        try {
+            placeRepository.photoUrl(planId, resourceName)
+        } catch (_: TravelPlanException) {
+            null
+        }
+
     internal fun selectPlace(placeId: String) {
         mutableState.update { it.copy(placeSearch = it.placeSearch?.select(placeId)) }
     }
