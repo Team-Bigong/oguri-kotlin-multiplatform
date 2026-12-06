@@ -14,7 +14,6 @@ import com.bigong.oguri.core.analytics.OguriAnalyticsProperty
 import com.bigong.oguri.core.analytics.trackOguriEvent
 import com.bigong.oguri.core.ui.component.LoginRequiredDialog
 import com.bigong.oguri.core.ui.component.OguriSnackBarType
-import com.bigong.oguri.core.ui.component.PreloadNetworkImages
 import com.bigong.oguri.core.ui.component.showOguriSnackbar
 import com.bigong.oguri.feature.home.ui.model.HomeSideEffect
 import oguri.composeapp.generated.resources.Res
@@ -41,17 +40,6 @@ fun HomeRoute(
     val recommendationDeletedMessage = stringResource(Res.string.snackbar_home_deleted)
     val uriHandler = LocalUriHandler.current
     var isLoginRequiredDialogVisible by remember { mutableStateOf(false) }
-    val currentPeriodPlacesImageUrls =
-        homeUiState.recommendPeriods
-            .firstOrNull { recommendPeriod ->
-                recommendPeriod.rank == homeUiState.selectedRank
-            }?.places
-            ?.map { place ->
-                place.thumbnailUrl
-            }.orEmpty()
-    val weeklyTopPlaceImageUrls = homeUiState.weeklyTopPlaces.map { place -> place.thumbnailUrl }
-
-    PreloadNetworkImages(imageUrls = currentPeriodPlacesImageUrls + weeklyTopPlaceImageUrls)
 
     LaunchedEffect(homeViewModel) {
         homeViewModel.sideEffect.collectLatest { sideEffect ->
