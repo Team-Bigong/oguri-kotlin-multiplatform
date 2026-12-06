@@ -2,20 +2,24 @@ package com.bigong.oguri.feature.mypage.ui.component
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.bigong.oguri.core.designsystem.Mint70
 import com.bigong.oguri.core.designsystem.Neutral60
 import com.bigong.oguri.core.designsystem.OguriTheme
+import com.bigong.oguri.core.util.extension.noRippleClickable
 import oguri.composeapp.generated.resources.Res
 import oguri.composeapp.generated.resources.ic_pen
 import oguri.composeapp.generated.resources.img_profile
@@ -68,7 +72,14 @@ fun MyPageProfileSection(
                     color = Neutral60,
                     modifier = Modifier.weight(1f, fill = false),
                 )
-                IconButton(onClick = onEditProfileClick) {
+                Box(
+                    modifier =
+                        Modifier
+                            .size(32.dp)
+                            .semantics { role = Role.Button }
+                            .noRippleClickable(onClick = onEditProfileClick),
+                    contentAlignment = Alignment.Center,
+                ) {
                     Image(
                         painter = painterResource(Res.drawable.ic_pen),
                         contentDescription = stringResource(Res.string.mypage_profile_edit),
