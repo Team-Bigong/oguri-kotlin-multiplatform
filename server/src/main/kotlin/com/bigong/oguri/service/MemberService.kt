@@ -126,7 +126,7 @@ class MemberService(
                             id = dest.id.toLong(),
                             country = dest.country?.name ?: "Unknown",
                             city = dest.name,
-                            thumbnailUrl = dest.images.find { it.isThumbnail }?.imageUrl ?: "",
+                            thumbnailUrl = dest.images.find { it.isThumbnail }?.displayUrl() ?: "",
                         )
                     }
             } else {

@@ -91,7 +91,7 @@ class PlaceRecommendationService(
                 compareBy<Pair<Destination, Double>> { if (it.first.country?.name == userCountry) 1 else 0 }
                     .thenByDescending { it.second },
             ).map { (dest, _) ->
-                val thumbnailUrl = dest.images.find { it.isThumbnail }?.imageUrl ?: ""
+                val thumbnailUrl = dest.images.find { it.isThumbnail }?.displayUrl() ?: ""
                 PlaceResponse(
                     id = dest.id.toLong(),
                     country = dest.country?.name ?: "Unknown",

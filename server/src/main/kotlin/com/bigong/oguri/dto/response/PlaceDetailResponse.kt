@@ -33,6 +33,7 @@ data class PlaceDetailResponse(
     val flightUrl: String,
     @field:Schema(description = "같은 기간 추천 가능한 다른 장소 목록")
     val relevantPlaces: List<PlaceResponse>,
+    val previewUrls: List<String> = thumbnailUrls,
 )
 
 data class ExperienceResponse(
