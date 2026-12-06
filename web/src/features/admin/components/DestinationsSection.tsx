@@ -369,7 +369,7 @@ export const DestinationsSection = ({
                         </a>
                       </View>
                     )}
-                    <Text style={styles.helperText}>권장되는 체험 썸네일 규격은 100:60입니다. 크롭 프레임에 사진을 맞춰 주세요. 확대용은 최대 1,280px·800 KiB, 미리보기용은 최대 640px·100 KiB로 저장됩니다.</Text>
+                    <Text style={styles.helperText}>체험 썸네일은 100:60 비율을 권장하며, 최대 640px·100 KiB로 저장됩니다.</Text>
                     {uploadingExperienceIndexes.includes(experienceIndex) && (
                       <View style={styles.inlineUploadingBadge}>
                         <ActivityIndicator size="small" color="#2a6bd8" />
