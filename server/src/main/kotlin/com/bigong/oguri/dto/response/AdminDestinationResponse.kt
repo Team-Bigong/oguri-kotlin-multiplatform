@@ -7,6 +7,7 @@ data class AdminDestinationImageResponse(
     val imageUrl: String,
     val isThumbnail: Boolean,
     val sortOrder: Int,
+    val previewUrl: String? = null,
 )
 
 data class AdminDestinationExperienceResponse(

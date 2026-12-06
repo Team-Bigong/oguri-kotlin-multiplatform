@@ -48,6 +48,7 @@ private fun PlaceDetailResponse.toDomain(): PlaceDetail =
         country = country,
         city = city,
         thumbnailUrls = thumbnailUrls,
+        previewUrls = previewUrls.takeIf { it.size == thumbnailUrls.size } ?: thumbnailUrls,
         isSaved = isSaved,
         travelInformation =
             PlaceDetailTravelInformation(

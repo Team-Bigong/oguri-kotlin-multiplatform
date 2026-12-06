@@ -107,7 +107,7 @@ class HomeService(
 
         val weeklyTopPlaces = topIds.mapNotNull { id ->
             destinationsById[id]?.let { dest ->
-                val thumbnailUrl = dest.images.find { it.isThumbnail }?.imageUrl ?: ""
+                val thumbnailUrl = dest.images.find { it.isThumbnail }?.displayUrl() ?: ""
                 HomeWeeklyTopPlaceResponse(
                     id = dest.id.toLong(),
                     country = dest.country?.name ?: "Unknown",

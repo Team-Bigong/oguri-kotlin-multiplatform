@@ -4,6 +4,7 @@ data class AdminDestinationImageUpsertRequest(
     val imageUrl: String,
     val isThumbnail: Boolean,
     val sortOrder: Int,
+    val previewUrl: String? = null,
 )
 
 data class AdminDestinationExperienceUpsertRequest(
