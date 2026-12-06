@@ -13,7 +13,7 @@ private fun MyPageProfileSectionPreview() {
             nickname = "똘똘한 모험가",
             remainingLeaveDays = 15,
             preferredLeaveDays = 3,
-            onEditLeaveDaysClick = {},
+            onEditProfileClick = {},
             modifier = Modifier,
         )
     }

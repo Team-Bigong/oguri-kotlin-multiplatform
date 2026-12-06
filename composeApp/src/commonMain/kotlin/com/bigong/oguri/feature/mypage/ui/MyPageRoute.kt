@@ -12,13 +12,15 @@ import com.bigong.oguri.core.ui.component.LoginRequiredDialog
 import com.bigong.oguri.core.ui.component.OguriSnackBarType
 import com.bigong.oguri.core.ui.component.showOguriSnackbar
 import com.bigong.oguri.feature.mypage.ui.model.MyPageSideEffect
+import kotlinx.coroutines.flow.collectLatest
 import oguri.composeapp.generated.resources.Res
 import oguri.composeapp.generated.resources.snackbar_mypage_leave_days_updated
+import oguri.composeapp.generated.resources.snackbar_mypage_nickname_updated
+import oguri.composeapp.generated.resources.snackbar_mypage_profile_updated
 import oguri.composeapp.generated.resources.snackbar_mypage_saved_place_deleted
 import oguri.composeapp.generated.resources.snackbar_mypage_selected_period_deleted
 import oguri.composeapp.generated.resources.snackbar_withdraw_failed
 import org.jetbrains.compose.resources.stringResource
-import kotlinx.coroutines.flow.collectLatest
 
 @Composable
 fun MyPageRoute(
@@ -37,6 +39,8 @@ fun MyPageRoute(
 ) {
     val myPageUiState = myPageViewModel.uiState.collectAsStateWithLifecycle().value
     val leaveDaysUpdatedMessage = stringResource(Res.string.snackbar_mypage_leave_days_updated)
+    val nicknameUpdatedMessage = stringResource(Res.string.snackbar_mypage_nickname_updated)
+    val profileUpdatedMessage = stringResource(Res.string.snackbar_mypage_profile_updated)
     val selectedPeriodDeletedMessage = stringResource(Res.string.snackbar_mypage_selected_period_deleted)
     val savedPlaceDeletedMessage = stringResource(Res.string.snackbar_mypage_saved_place_deleted)
     val withdrawFailedMessage = stringResource(Res.string.snackbar_withdraw_failed)
@@ -51,6 +55,14 @@ fun MyPageRoute(
                         type = OguriSnackBarType.SUCCESS,
                     )
                 }
+                MyPageSideEffect.NicknameUpdated -> {
+                    snackbarHostState.showOguriSnackbar(message = nicknameUpdatedMessage, type = OguriSnackBarType.SUCCESS)
+                }
+
+                MyPageSideEffect.ProfileUpdated -> {
+                    snackbarHostState.showOguriSnackbar(message = profileUpdatedMessage, type = OguriSnackBarType.SUCCESS)
+                }
+
                 MyPageSideEffect.SelectedPeriodDeleted -> {
                     snackbarHostState.showOguriSnackbar(
                         message = selectedPeriodDeletedMessage,
@@ -87,9 +99,12 @@ fun MyPageRoute(
         myPageUiState = myPageUiState,
         scrollToTopTrigger = scrollToTopTrigger,
         onRetryClick = myPageViewModel::loadMyPageInfo,
-        onEditLeaveDaysClick = myPageViewModel::showEditLeaveDaysBottomSheet,
-        onDismissLeaveDaysBottomSheet = myPageViewModel::hideEditLeaveDaysBottomSheet,
-        onSubmitLeaveDays = myPageViewModel::updateLeaveDays,
+        onEditProfileClick = myPageViewModel::openProfileEditor,
+        onDismissProfileEditor = myPageViewModel::closeProfileEditor,
+        onNicknameChange = myPageViewModel::editNickname,
+        onRemainingLeaveDaysChange = myPageViewModel::editRemainingLeaveDays,
+        onPreferredLeaveDaysChange = myPageViewModel::editPreferredLeaveDays,
+        onSaveProfile = myPageViewModel::saveProfile,
         onDeleteScheduleClick = myPageViewModel::showDeleteScheduleDialog,
         onSelectedPeriodClick = onPeriodClick,
         onDismissDeleteScheduleDialog = myPageViewModel::dismissDeleteScheduleDialog,
