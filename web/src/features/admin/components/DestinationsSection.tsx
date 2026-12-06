@@ -235,7 +235,7 @@ export const DestinationsSection = ({
           <View style={styles.uploadRow}>
             <Text style={styles.fieldLabel}>사진 업로드</Text>
             <input type="file" accept="image/*" multiple onChange={handleImageFileSelection} />
-            <Text style={styles.helperText}>사진은 100:87(파란색) 또는 100:67(민트색) 비율을 권장해요. 자르기 화면의 기준선을 참고해 주세요.</Text>
+            <Text style={styles.helperText}>사진은 100:87(파란색) 또는 100:67(민트색) 비율을 권장해요. 확대용은 최대 1,280px·800 KiB, 미리보기용은 최대 640px·100 KiB로 저장돼요.</Text>
             {uploadingDestinationImageCount > 0 && (
               <View style={styles.inlineUploadingBadge}>
                 <ActivityIndicator size="small" color="#2a6bd8" />
@@ -250,7 +250,8 @@ export const DestinationsSection = ({
                 <View style={styles.imageRow} key={`${image.imageUrl}_${index}`}>
                   <View style={styles.imagePreviewContainer}>
                     <img
-                      src={image.imageUrl}
+                      src={image.previewUrl ?? image.imageUrl}
+                      loading="lazy"
                       alt={`destination-image-${index + 1}`}
                       style={htmlImagePreviewStyle}
                     />
@@ -368,7 +369,7 @@ export const DestinationsSection = ({
                         </a>
                       </View>
                     )}
-                    <Text style={styles.helperText}>체험 썸네일은 100:60 비율을 권장해요. 자르기 화면의 기준선을 참고해 주세요.</Text>
+                    <Text style={styles.helperText}>체험 썸네일은 100:60 비율을 권장해요. 최대 640px·100 KiB로 저장돼요.</Text>
                     {uploadingExperienceIndexes.includes(experienceIndex) && (
                       <View style={styles.inlineUploadingBadge}>
                         <ActivityIndicator size="small" color="#2a6bd8" />

@@ -1,13 +1,13 @@
-const TARGET_MAX_WIDTH_PX = 1280
-const TARGET_MAX_BYTES = 800 * 1024
+export const DESTINATION_IMAGE_SPEC = { maxWidth: 1280, maxHeight: 1280, maxBytes: 800 * 1024, minimumWidth: 480 }
+export const DESTINATION_PREVIEW_SPEC = { maxWidth: 640, maxHeight: 640, maxBytes: 100 * 1024, minimumWidth: 160 }
+export const EXPERIENCE_THUMBNAIL_SPEC = { maxWidth: 640, maxHeight: 640, maxBytes: 100 * 1024, minimumWidth: 160 }
+
 const MINIMUM_IMAGE_QUALITY = 0.45
 const MAXIMUM_IMAGE_QUALITY = 0.92
 const IMAGE_QUALITY_SEARCH_ITERATION_COUNT = 7
 const IMAGE_WIDTH_DECREMENT_RATIO = 0.9
-const MINIMUM_IMAGE_WIDTH_PX = 480
-const DEFAULT_CROP_OUTPUT_WIDTH_PX = 1280
 
-const loadImageElement = async (file: File): Promise<HTMLImageElement> => {
+const loadImageElement = async (file: Blob): Promise<HTMLImageElement> => {
   const objectUrl = URL.createObjectURL(file)
   try {
     const imageElement = new Image()
@@ -35,34 +35,14 @@ const toBlob = async (canvas: HTMLCanvasElement, quality: number): Promise<Blob>
   })
 }
 
-const createResizedCanvas = (
-  sourceImageElement: HTMLImageElement,
-  targetWidth: number,
-  targetHeight: number
-): HTMLCanvasElement => {
-  const canvasElement = document.createElement("canvas")
-  canvasElement.width = targetWidth
-  canvasElement.height = targetHeight
-
-  const canvasContext = canvasElement.getContext("2d")
-  if (canvasContext == null) {
-    throw new Error("브라우저 canvas 컨텍스트를 가져올 수 없습니다.")
-  }
-
-  canvasContext.imageSmoothingEnabled = true
-  canvasContext.imageSmoothingQuality = "high"
-  canvasContext.drawImage(sourceImageElement, 0, 0, targetWidth, targetHeight)
-  return canvasElement
-}
-
-const compressByTargetSize = async (canvasElement: HTMLCanvasElement): Promise<Blob> => {
+const compressByTargetSize = async (canvasElement: HTMLCanvasElement, maxBytes: number): Promise<Blob> => {
   const bestQualityBlob = await toBlob(canvasElement, MAXIMUM_IMAGE_QUALITY)
-  if (bestQualityBlob.size <= TARGET_MAX_BYTES) {
+  if (bestQualityBlob.size <= maxBytes) {
     return bestQualityBlob
   }
 
   const minimumQualityBlob = await toBlob(canvasElement, MINIMUM_IMAGE_QUALITY)
-  if (minimumQualityBlob.size > TARGET_MAX_BYTES) {
+  if (minimumQualityBlob.size > maxBytes) {
     return minimumQualityBlob
   }
 
@@ -74,7 +54,7 @@ const compressByTargetSize = async (canvasElement: HTMLCanvasElement): Promise<B
     const quality = (minimumQuality + maximumQuality) / 2
     const binary = await toBlob(canvasElement, quality)
 
-    if (binary.size > TARGET_MAX_BYTES) {
+    if (binary.size > maxBytes) {
       maximumQuality = quality
     } else {
       minimumQuality = quality
@@ -85,106 +65,46 @@ const compressByTargetSize = async (canvasElement: HTMLCanvasElement): Promise<B
   return selectedBlob
 }
 
-export const resizeAndCompressImage = async (file: File): Promise<Blob> => {
-  const imageElement = await loadImageElement(file)
-
-  const sourceWidth = imageElement.width
-  const sourceHeight = imageElement.height
-  const sourceAspectRatio = sourceHeight / sourceWidth
-
-  let targetWidth = Math.min(sourceWidth, TARGET_MAX_WIDTH_PX)
-  let targetHeight = Math.round(targetWidth * sourceAspectRatio)
-  let compressedBinary = await compressByTargetSize(
-    createResizedCanvas(imageElement, targetWidth, targetHeight)
-  )
-
-  while (compressedBinary.size > TARGET_MAX_BYTES && targetWidth > MINIMUM_IMAGE_WIDTH_PX) {
-    targetWidth = Math.max(MINIMUM_IMAGE_WIDTH_PX, Math.round(targetWidth * IMAGE_WIDTH_DECREMENT_RATIO))
-    targetHeight = Math.round(targetWidth * sourceAspectRatio)
-    compressedBinary = await compressByTargetSize(
-      createResizedCanvas(imageElement, targetWidth, targetHeight)
-    )
-  }
-
-  return compressedBinary
-}
-
-type CropAndCompressImageOptions = {
+type CropArea = {
   sourceX: number
   sourceY: number
   sourceWidth: number
   sourceHeight: number
-  outputWidth?: number
 }
 
 export const cropAndCompressImage = async (
-  file: File,
-  options: CropAndCompressImageOptions
+  file: Blob,
+  spec: typeof DESTINATION_IMAGE_SPEC,
+  crop?: CropArea
 ): Promise<Blob> => {
-  const imageElement = await loadImageElement(file)
-
-  const clampedSourceX = Math.min(
-    Math.max(0, options.sourceX),
-    Math.max(0, imageElement.width - 1)
-  )
-  const clampedSourceY = Math.min(
-    Math.max(0, options.sourceY),
-    Math.max(0, imageElement.height - 1)
-  )
-  const clampedSourceWidth = Math.min(
-    Math.max(1, options.sourceWidth),
-    imageElement.width - clampedSourceX
-  )
-  const clampedSourceHeight = Math.min(
-    Math.max(1, options.sourceHeight),
-    imageElement.height - clampedSourceY
-  )
-
-  let targetWidth = Math.min(
-    options.outputWidth ?? DEFAULT_CROP_OUTPUT_WIDTH_PX,
-    TARGET_MAX_WIDTH_PX
-  )
-  let targetHeight = Math.max(1, Math.round(targetWidth * (clampedSourceHeight / clampedSourceWidth)))
-
-  let canvasElement = createResizedCanvas(imageElement, targetWidth, targetHeight)
-  let canvasContext = canvasElement.getContext("2d")
-  if (canvasContext == null) {
-    throw new Error("브라우저 canvas 컨텍스트를 가져올 수 없습니다.")
-  }
-  canvasContext.drawImage(
-    imageElement,
-    clampedSourceX,
-    clampedSourceY,
-    clampedSourceWidth,
-    clampedSourceHeight,
-    0,
-    0,
-    targetWidth,
-    targetHeight
-  )
-  let compressedBinary = await compressByTargetSize(canvasElement)
-
-  while (compressedBinary.size > TARGET_MAX_BYTES && targetWidth > MINIMUM_IMAGE_WIDTH_PX) {
-    targetWidth = Math.max(MINIMUM_IMAGE_WIDTH_PX, Math.round(targetWidth * IMAGE_WIDTH_DECREMENT_RATIO))
-    targetHeight = Math.max(1, Math.round(targetWidth * (clampedSourceHeight / clampedSourceWidth)))
-    canvasElement = createResizedCanvas(imageElement, targetWidth, targetHeight)
-    canvasContext = canvasElement.getContext("2d")
-    if (canvasContext == null) {
-      throw new Error("브라우저 canvas 컨텍스트를 가져올 수 없습니다.")
-    }
-    canvasContext.drawImage(
-      imageElement,
-      clampedSourceX,
-      clampedSourceY,
-      clampedSourceWidth,
-      clampedSourceHeight,
-      0,
-      0,
-      targetWidth,
-      targetHeight
-    )
-    compressedBinary = await compressByTargetSize(canvasElement)
+  const image = await loadImageElement(file)
+  const sourceX = Math.min(Math.max(0, crop?.sourceX ?? 0), image.naturalWidth - 1)
+  const sourceY = Math.min(Math.max(0, crop?.sourceY ?? 0), image.naturalHeight - 1)
+  const sourceWidth = Math.min(Math.max(1, crop?.sourceWidth ?? image.naturalWidth), image.naturalWidth - sourceX)
+  const sourceHeight = Math.min(Math.max(1, crop?.sourceHeight ?? image.naturalHeight), image.naturalHeight - sourceY)
+  const scale = Math.min(1, spec.maxWidth / sourceWidth, spec.maxHeight / sourceHeight)
+  const canvas = document.createElement("canvas")
+  const context = canvas.getContext("2d")
+  if (context == null) {
+    throw new Error("이미지 크기를 조정할 수 없습니다.")
   }
 
-  return compressedBinary
+  const render = (width: number): Promise<Blob> => {
+    canvas.width = width
+    canvas.height = Math.max(1, Math.round(width * sourceHeight / sourceWidth))
+    context.imageSmoothingQuality = "high"
+    context.drawImage(image, sourceX, sourceY, sourceWidth, sourceHeight, 0, 0, canvas.width, canvas.height)
+    return compressByTargetSize(canvas, spec.maxBytes)
+  }
+
+  let width = Math.max(1, Math.floor(sourceWidth * scale))
+  let binary = await render(width)
+  while (binary.size > spec.maxBytes && width > spec.minimumWidth) {
+    width = Math.max(spec.minimumWidth, Math.floor(width * IMAGE_WIDTH_DECREMENT_RATIO))
+    binary = await render(width)
+  }
+  if (binary.size > spec.maxBytes) {
+    throw new Error(`사진을 ${spec.maxBytes / 1024} KiB 이하로 압축할 수 없습니다.`)
+  }
+  return binary
 }

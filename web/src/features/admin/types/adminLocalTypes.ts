@@ -55,6 +55,7 @@ export type CountryFormState = {
 export type DestinationImageApiResponse = {
   id: number
   imageUrl: string
+  previewUrl?: string | null
   sortOrder: number
   isThumbnail?: boolean
   thumbnail?: boolean
