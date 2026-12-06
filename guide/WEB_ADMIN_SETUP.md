@@ -60,23 +60,30 @@ web/
 - 장소 관리에서는 국가, Storage 슬러그, 추천 기간 두 구간, 비행시간과 항공권 링크, 기간별 날씨, 이미지, 체험을 편집한다. 화면별 경로와 필터는 [화면 레이아웃](./WEB_ADMIN_LAYOUT.md)을 따른다.
 
 ## Firebase 이미지 정책
-- 장소 이미지는 crop/압축 후 Firebase Storage에 업로드한다.
-- 장소 이미지 출력 폭은 1280px이다.
-- 체험 썸네일 출력 폭은 1200px이다.
-- 압축 목표는 800KB 이하이고, 최소 품질은 0.45, 최대 품질은 0.92이다.
-- 장소 이미지 경로는 `places/{countrySlug}/{citySlug}/{index}.jpg`이다.
-- 체험 썸네일 경로는 `places/{countrySlug}/{citySlug}/experiences/{index}.jpg`이다.
-- `{countrySlug}`, `{citySlug}`는 `^[a-z0-9]+(?:-[a-z0-9]+)*$`만 허용한다.
-- Storage slug 추천 목록은 하드코딩하지 않고 DB에 저장된 장소 이미지/체험 썸네일 URL에서 추출한다.
-- 새 파일명 번호는 현재 폼의 이미지/체험 URL에서 읽은 최대 번호 + 1을 사용한다.
-- 삭제 대상 판정은 URL token이 아니라 Firebase object path 기준으로 처리한다.
+
+- 장소 사진은 같은 크롭 영역으로 JPEG 두 장을 생성한다. 확대용은 긴 변 1,280px·800 KiB 이하, 미리보기용은 긴 변 640px·100 KiB 이하다. 체험 썸네일은 긴 변 640px·100 KiB 이하로 저장한다.
+- 새 장소 사진은 `places/{countrySlug}/{citySlug}/photos/{photoId}/original.jpg`와 같은 폴더의 `preview.jpg`에 저장한다. 업로드마다 새 사진 ID를 사용한다.
+- DB의 `destination_images.image_url`은 확대용 URL이고, `preview_url`은 카드와 상세 상단에서 쓰는 미리보기 URL이다. 미리보기가 비어 있는 사진에는 기존 URL을 사용한다.
+- 체험 썸네일 경로는 `places/{countrySlug}/{citySlug}/experiences/{index}.jpg`이다. 번호는 현재 폼의 체험 URL에서 읽은 최대 번호에 1을 더한다.
+- 국가·도시 Storage 슬러그는 `^[a-z0-9]+(?:-[a-z0-9]+)*$`만 허용한다. 추천 목록은 DB에 저장된 장소 사진과 체험 이미지 URL에서 추출한다.
 
 ## 이미지 정리 정책
-- 장소 수정 시 폼에서 제거된 기존 장소 이미지와 체험 썸네일은 저장 성공 후 Firebase에서 삭제한다.
-- 장소 삭제 시 해당 장소의 모든 장소 이미지와 체험 썸네일을 Firebase에서 삭제한다.
-- 장소 편집 중 새로 업로드한 이미지는 폼 초기화 또는 다른 장소 불러오기 시 Firebase에서 정리한다.
-- 새로 업로드한 이미지를 저장 전 교체/삭제하면 즉시 Firebase에서 삭제한다.
-- Firebase 삭제 실패는 장소 저장/삭제 완료 메시지에 실패 건수로 표시한다.
+
+- 장소 저장 성공 후 기존 사진 중 폼에서 빠진 파일과 저장 전 제거한 임시 파일을 삭제한다. 폼 초기화나 다른 장소를 열 때는 임시 업로드를 정리한다.
+- 장소 삭제 성공 후 해당 장소의 확대용 사진, 미리보기, 체험 썸네일을 삭제한다. 같은 Firebase 파일인지 판단할 때는 URL 토큰 대신 파일 경로를 사용한다.
+- Firebase 삭제가 실패하면 정리하지 못한 파일 수를 표시한다.
+
+## 기존 장소 사진의 미리보기 채우기
+
+서버의 Flyway V55 마이그레이션을 적용한 뒤 실행한다. 기존 확대용 파일의 경로와 URL은 유지한다. 각 사진의 미리보기만 같은 도시 폴더 아래 `photos/legacy-{imageId}-{generation}/preview.jpg`에 올리고 DB에 연결한다.
+
+스크립트는 PostgreSQL 연결 문자열을 `DATABASE_URL`에서 읽는다. 실제 업로드에는 대상 Firebase 버킷의 객체 읽기·생성 권한이 있는 Google Application Default Credentials가 필요하다. 기본 실행은 대상 건수만 조회하며, `--apply`를 추가하면 파일과 DB에 반영한다.
+
+```bash
+python3 -m pip install 'psycopg[binary]' google-cloud-storage Pillow
+python3 scripts/backfill_destination_previews.py --bucket <firebase-storage-bucket>
+python3 scripts/backfill_destination_previews.py --bucket <firebase-storage-bucket> --apply
+```
 
 ## 서버 어드민 API
 - Prefix: `/api/admin/v1`
@@ -119,6 +126,7 @@ web/
 
 `images` 항목:
 - `imageUrl`
+- `previewUrl` (미리보기가 없는 기존 사진은 생략하거나 null)
 - `isThumbnail`
 - `sortOrder`
 
