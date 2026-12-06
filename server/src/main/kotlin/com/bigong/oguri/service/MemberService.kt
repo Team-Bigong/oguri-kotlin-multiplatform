@@ -2,14 +2,18 @@ package com.bigong.oguri.service
 
 import com.bigong.oguri.analytics.AnalyticsCollector
 import com.bigong.oguri.config.AnalyticsActionContext
+import com.bigong.oguri.config.AuthContext
 import com.bigong.oguri.domain.Member
+import com.bigong.oguri.dto.request.ProfileDayOffUpdate
 import com.bigong.oguri.dto.response.KakaoUserInfoResponse
 import com.bigong.oguri.dto.response.LoginResponse
 import com.bigong.oguri.dto.response.MemberDayOffResponse
 import com.bigong.oguri.dto.response.MemberMeResponse
+import com.bigong.oguri.dto.response.MemberProfileResponse
 import com.bigong.oguri.dto.response.SavedPeriodDto
 import com.bigong.oguri.dto.response.SavedPlaceDto
 import com.bigong.oguri.dto.response.TokenRefreshResponse
+import com.bigong.oguri.profile.NicknamePolicy
 import com.bigong.oguri.repository.AdjectiveRepository
 import com.bigong.oguri.repository.DestinationRepository
 import com.bigong.oguri.repository.MemberRepository
@@ -19,7 +23,9 @@ import com.bigong.oguri.repository.SavedRecommendationRepository
 import com.bigong.oguri.util.AppleIdentityTokenVerifier
 import com.bigong.oguri.util.GoogleIdentityTokenVerifier
 import com.bigong.oguri.util.JwtTokenProvider
+import org.hibernate.exception.ConstraintViolationException
 import org.slf4j.LoggerFactory
+import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.http.HttpEntity
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpMethod
@@ -223,6 +229,57 @@ class MemberService(
     }
 
     @Transactional
+    fun updateMyProfile(
+        memberId: String,
+        nickname: String?,
+        dayOff: ProfileDayOffUpdate?,
+    ): MemberProfileResponse {
+        if (memberId == AuthContext.GUEST_MEMBER_ID) {
+            throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
+        }
+        if (nickname == null && dayOff == null) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "수정할 프로필 항목이 필요합니다.")
+        }
+
+        val normalizedNickname = nickname?.let(NicknamePolicy::normalize)
+        if (normalizedNickname != null && NicknamePolicy.validate(normalizedNickname) != null) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "닉네임 입력 조건을 확인해 주세요.")
+        }
+        val remaining = dayOff?.remainingDayOff
+        val preferred = dayOff?.preferredDayOff
+        if (dayOff != null) {
+            if (preferred == null || remaining == null) {
+                throw ResponseStatusException(HttpStatus.BAD_REQUEST, "남은 연차와 선호 연차를 함께 입력해 주세요.")
+            }
+            validateDayOffRules(preferred, remaining)
+        }
+
+        val member =
+            memberRepository.findForUpdate(memberId)
+                ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
+        normalizedNickname?.let(member::updateNickname)
+        if (preferred != null && remaining != null && (preferred != member.preferredDayOff || remaining != member.remainingDayOff)) {
+            member.updateDayOffInfo(preferred, remaining)
+        }
+
+        try {
+            memberRepository.flush()
+        } catch (exception: DataIntegrityViolationException) {
+            val violation = exception.cause as? ConstraintViolationException
+            if (violation?.constraintName in NICKNAME_UNIQUE_CONSTRAINTS) {
+                throw ResponseStatusException(HttpStatus.CONFLICT, "이미 사용 중인 닉네임입니다.", exception)
+            }
+            throw exception
+        }
+
+        return MemberProfileResponse(
+            nickname = member.nickname.orEmpty(),
+            preferredDayOff = member.preferredDayOff,
+            remainingDayOff = member.remainingDayOff,
+        )
+    }
+
+    @Transactional
     fun updateDayOffInfo(
         memberId: String,
         preferred: Int,
@@ -230,9 +287,8 @@ class MemberService(
     ) {
         validateDayOffRules(preferred, remaining)
         val member =
-            memberRepository.findById(memberId).orElseGet {
-                memberRepository.save(Member(id = memberId).apply { setNicknameOnce(generateUniqueNickname()) })
-            }
+            memberRepository.findForUpdate(memberId)
+                ?: memberRepository.save(Member(id = memberId).apply { setNicknameOnce(generateUniqueNickname()) })
         member.updateDayOffInfo(preferred, remaining)
         memberRepository.save(member)
     }
@@ -246,9 +302,8 @@ class MemberService(
     ) {
         validateDayOffRules(preferred, remaining)
         val member =
-            memberRepository.findById(memberId).orElseThrow {
-                ResponseStatusException(HttpStatus.NOT_FOUND, "사용자를 찾을 수 없습니다.")
-            }
+            memberRepository.findForUpdate(memberId)
+                ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "사용자를 찾을 수 없습니다.")
         val firstCompletion = !member.onboardingCompleted
         member.completeOnboarding(preferred, remaining)
         memberRepository.save(member)
@@ -303,23 +358,23 @@ class MemberService(
         val adjectives = adjectiveRepository.findAll()
         val nouns = nounRepository.findAll()
 
-        // 단어가 하나도 없을 경우 대비 (안전장치)
-        if (adjectives.isEmpty() || nouns.isEmpty()) {
-            return "여행자_" + String.format(Locale.ROOT, "%05d", Random.nextInt(100000))
-        }
-
         var nickname: String
         do {
-            val adj = adjectives.random().word
-            val noun = nouns.random().word
+            val prefix = if (adjectives.isEmpty() || nouns.isEmpty()) {
+                "여행자"
+            } else {
+                "${adjectives.random().word} ${nouns.random().word}"
+            }
             val number = String.format(Locale.ROOT, "%05d", Random.nextInt(100000))
-            nickname = "$adj ${noun}_$number" // 최종 형식 적용: 형용사[공백]명사_숫자
-        } while (memberRepository.existsByNickname(nickname))
+            nickname = NicknamePolicy.normalize("${prefix}_$number")
+        } while (memberRepository.existsByNormalizedNickname(nickname))
 
         return nickname
     }
 
     private companion object {
+        private val NICKNAME_UNIQUE_CONSTRAINTS: Set<String> =
+            setOf("members_normalized_nickname", "members_nickname_key")
         private const val MINIMUM_DAY_OFF: Int = 0
         private const val MAXIMUM_REMAINING_DAY_OFF: Int = 40
         private val logger = LoggerFactory.getLogger(MemberService::class.java)

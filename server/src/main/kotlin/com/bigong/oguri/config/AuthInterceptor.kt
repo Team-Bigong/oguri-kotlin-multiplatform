@@ -59,6 +59,7 @@ class AuthInterceptor(
             requestPath == "/api/v1/trips" || requestPath.startsWith("/api/v1/trips/") -> true
             requestPath == "/api/v1/members/me" && requestMethod == HttpMethod.GET.name() -> true
             requestPath == "/api/v1/members/me" && requestMethod == HttpMethod.DELETE.name() -> true
+            requestPath == "/api/v1/members/me/profile" && requestMethod == HttpMethod.PATCH.name() -> true
             requestPath == "/api/v1/members/day-off" && requestMethod == HttpMethod.POST.name() -> true
             requestPath == "/api/v1/members/onboarding" && requestMethod == HttpMethod.POST.name() -> true
             requestPath == "/api/v1/members/saved-recommendations" &&

@@ -53,7 +53,7 @@ class TravelPlanService(
         recommendationFlowId: UUID? = null,
     ): TravelPlanSummaryResponse {
         // The member row serializes creation retries, including the first insert.
-        if (memberId == AuthContext.GUEST_MEMBER_ID || members.findForTravelCreation(memberId) == null) {
+        if (memberId == AuthContext.GUEST_MEMBER_ID || members.findForUpdate(memberId) == null) {
             throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
         }
         val fingerprint = fingerprint(request)

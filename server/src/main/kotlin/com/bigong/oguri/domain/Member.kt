@@ -1,10 +1,12 @@
 package com.bigong.oguri.domain
 
 import jakarta.persistence.*
+import org.hibernate.annotations.DynamicUpdate
 import java.time.LocalDateTime
 
 @Entity
 @Table(name = "members")
+@DynamicUpdate
 class Member(
     @Id
     @Column(name = "id", length = 100)
@@ -39,6 +41,13 @@ class Member(
         this.remainingDayOff = remaining
         this.onboardingCompleted = true
         this.updatedAt = LocalDateTime.now()
+    }
+
+    fun updateNickname(nickname: String) {
+        if (this.nickname != nickname) {
+            this.nickname = nickname
+            updatedAt = LocalDateTime.now()
+        }
     }
 
     fun setNicknameOnce(generatedNickname: String) {
