@@ -3,16 +3,22 @@ package com.bigong.oguri.feature.mypage.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.bigong.oguri.core.util.extension.isUnauthorized
+import com.bigong.oguri.domain.model.MyPageLeaveDays
+import com.bigong.oguri.domain.model.MyPageProfile
+import com.bigong.oguri.domain.model.MyPageProfileUpdateResult
 import com.bigong.oguri.domain.usecase.DeleteMyPageSavedPlaceUseCase
 import com.bigong.oguri.domain.usecase.DeleteMyPageSelectedPeriodUseCase
 import com.bigong.oguri.domain.usecase.GetMyPageInfoUseCase
 import com.bigong.oguri.domain.usecase.LogoutUseCase
-import com.bigong.oguri.domain.usecase.UpdateMyPageLeaveDaysUseCase
+import com.bigong.oguri.domain.usecase.UpdateMyPageProfileUseCase
 import com.bigong.oguri.domain.usecase.WithdrawUseCase
+import com.bigong.oguri.feature.mypage.ui.model.MyPageProfileEditorState
 import com.bigong.oguri.feature.mypage.ui.model.MyPageSideEffect
 import com.bigong.oguri.feature.mypage.ui.model.MyPageUiState
 import dev.zacsweers.metro.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -24,7 +30,7 @@ import kotlinx.coroutines.withContext
 @Inject
 class MyPageViewModel(
     private val getMyPageInfoUseCase: GetMyPageInfoUseCase,
-    private val updateMyPageLeaveDaysUseCase: UpdateMyPageLeaveDaysUseCase,
+    private val updateMyPageProfileUseCase: UpdateMyPageProfileUseCase,
     private val deleteMyPageSelectedPeriodUseCase: DeleteMyPageSelectedPeriodUseCase,
     private val deleteMyPageSavedPlaceUseCase: DeleteMyPageSavedPlaceUseCase,
     private val logoutUseCase: LogoutUseCase,
@@ -34,6 +40,8 @@ class MyPageViewModel(
     val uiState = _uiState.asStateFlow()
     private val _sideEffect = MutableSharedFlow<MyPageSideEffect>(extraBufferCapacity = 1)
     val sideEffect = _sideEffect.asSharedFlow()
+
+    private var profileLoadJob: Job? = null
 
     init {
         loadMyPageInfo()
@@ -48,117 +56,163 @@ class MyPageViewModel(
     }
 
     private fun fetchMyPageInfo(showLoading: Boolean) {
-        viewModelScope.launch {
-            if (showLoading) {
-                _uiState.update { currentUiState ->
-                    currentUiState.copy(isLoading = true, isError = false)
+        if (uiState.value.profileEditor?.isSubmitting == true) return
+        profileLoadJob?.cancel()
+        profileLoadJob =
+            viewModelScope.launch {
+                if (showLoading) {
+                    _uiState.update { currentUiState ->
+                        currentUiState.copy(isLoading = true, isError = false)
+                    }
+                } else {
+                    _uiState.update { currentUiState ->
+                        currentUiState.copy(isError = false)
+                    }
                 }
-            } else {
-                _uiState.update { currentUiState ->
-                    currentUiState.copy(isError = false)
-                }
-            }
 
-            runCatching {
-                withContext(Dispatchers.Default) {
+                runCatching {
                     getMyPageInfoUseCase()
-                }
-            }.onSuccess { myPageInfo ->
-                _uiState.update { currentUiState ->
-                    currentUiState.copy(
-                        isLoading = false,
-                        isError = false,
-                        isGuestMode = false,
-                        myPageInfo = myPageInfo,
-                    )
-                }
-            }.onFailure { throwable ->
-                if (throwable.isUnauthorized()) {
+                }.onSuccess { myPageInfo ->
                     _uiState.update { currentUiState ->
                         currentUiState.copy(
                             isLoading = false,
                             isError = false,
-                            isGuestMode = true,
-                            myPageInfo = null,
+                            isGuestMode = false,
+                            myPageInfo = myPageInfo,
                         )
                     }
-                    return@onFailure
-                }
-                _uiState.update { currentUiState ->
-                    if (currentUiState.myPageInfo != null) {
-                        currentUiState.copy(
-                            isLoading = false,
-                            isError = false,
-                            isGuestMode = false,
-                        )
-                    } else {
-                        currentUiState.copy(
-                            isLoading = false,
-                            isError = true,
-                            isGuestMode = false,
-                            myPageInfo = null,
-                        )
+                }.onFailure { throwable ->
+                    if (throwable is CancellationException) throw throwable
+                    if (throwable.isUnauthorized()) {
+                        _uiState.update { currentUiState ->
+                            currentUiState.copy(
+                                isLoading = false,
+                                isError = false,
+                                isGuestMode = true,
+                                myPageInfo = null,
+                                profileEditor = null,
+                            )
+                        }
+                        return@onFailure
+                    }
+                    _uiState.update { currentUiState ->
+                        if (currentUiState.myPageInfo != null) {
+                            currentUiState.copy(
+                                isLoading = false,
+                                isError = false,
+                                isGuestMode = false,
+                            )
+                        } else {
+                            currentUiState.copy(
+                                isLoading = false,
+                                isError = true,
+                                isGuestMode = false,
+                                myPageInfo = null,
+                            )
+                        }
                     }
                 }
             }
-        }
     }
 
-    fun showEditLeaveDaysBottomSheet() {
-        _uiState.update { currentUiState ->
-            currentUiState.copy(isEditLeaveDaysBottomSheetVisible = true)
-        }
-    }
-
-    fun hideEditLeaveDaysBottomSheet() {
-        _uiState.update { currentUiState ->
-            currentUiState.copy(isEditLeaveDaysBottomSheetVisible = false)
-        }
-    }
-
-    fun updateLeaveDays(
-        remainingLeaveDays: Int,
-        preferredLeaveDays: Int,
-    ) {
-        if (remainingLeaveDays < 0 || preferredLeaveDays < 0) {
-            return
-        }
-
-        val currentMyPageInfo = uiState.value.myPageInfo ?: return
-        val optimisticMyPageInfo =
-            currentMyPageInfo.copy(
-                remainingLeaveDays = remainingLeaveDays,
-                preferredLeaveDays = preferredLeaveDays,
+    fun openProfileEditor() {
+        val info = uiState.value.myPageInfo ?: return
+        val profile =
+            MyPageProfile(
+                nickname = info.nickname,
+                leaveDays = MyPageLeaveDays(remaining = info.remainingLeaveDays, preferred = info.preferredLeaveDays),
             )
-
-        _uiState.update { currentUiState ->
-            currentUiState.copy(
-                isEditLeaveDaysBottomSheetVisible = false,
-                myPageInfo = optimisticMyPageInfo,
-            )
+        _uiState.update { state ->
+            if (state.profileEditor == null) state.copy(profileEditor = MyPageProfileEditorState(profile)) else state
         }
+    }
+
+    fun closeProfileEditor() {
+        _uiState.update { state ->
+            if (state.profileEditor?.isSubmitting == true) state else state.copy(profileEditor = null)
+        }
+    }
+
+    fun editNickname(nickname: String) {
+        editProfile { editor -> editor.copy(nickname = nickname, saveError = null) }
+    }
+
+    fun editRemainingLeaveDays(input: String) {
+        editProfile { editor ->
+            editor.copy(remainingLeaveDays = input.filter(Char::isDigit).take(2), saveError = editor.nicknameSaveError())
+        }
+    }
+
+    fun editPreferredLeaveDays(input: String) {
+        editProfile { editor ->
+            editor.copy(preferredLeaveDays = input.filter(Char::isDigit).take(2), saveError = editor.nicknameSaveError())
+        }
+    }
+
+    private fun editProfile(change: (MyPageProfileEditorState) -> MyPageProfileEditorState) {
+        _uiState.update { state ->
+            val editor = state.profileEditor ?: return@update state
+            if (editor.isSubmitting) state else state.copy(profileEditor = change(editor))
+        }
+    }
+
+    private fun MyPageProfileEditorState.nicknameSaveError(): MyPageProfileEditorState.SaveError? =
+        saveError.takeIf { it == MyPageProfileEditorState.SaveError.NICKNAME_IN_USE }
+
+    fun saveProfile() {
+        val editor = uiState.value.profileEditor ?: return
+        val update = editor.updateToSave() ?: return
+        profileLoadJob?.cancel()
+        _uiState.update { state -> state.copy(profileEditor = editor.copy(isSubmitting = true, saveError = null)) }
 
         viewModelScope.launch {
-            runCatching {
-                withContext(Dispatchers.Default) {
-                    updateMyPageLeaveDaysUseCase(
-                        remainingLeaveDays = remainingLeaveDays,
-                        preferredLeaveDays = preferredLeaveDays,
-                    )
+            val result =
+                try {
+                    updateMyPageProfileUseCase(update)
+                } catch (exception: CancellationException) {
+                    throw exception
+                } catch (_: Exception) {
+                    showProfileSaveError(MyPageProfileEditorState.SaveError.RETRY)
+                    return@launch
                 }
-            }.onSuccess { myPageInfo ->
-                _uiState.update { currentUiState ->
-                    currentUiState.copy(
-                        myPageInfo = myPageInfo,
-                    )
+            when (result) {
+                is MyPageProfileUpdateResult.Saved -> {
+                    _uiState.update { state ->
+                        state.copy(
+                            profileEditor = null,
+                            myPageInfo =
+                                state.myPageInfo?.copy(
+                                    nickname = result.profile.nickname,
+                                    remainingLeaveDays = result.profile.leaveDays.remaining,
+                                    preferredLeaveDays = result.profile.leaveDays.preferred,
+                                ),
+                        )
+                    }
+                    val effect =
+                        when {
+                            update.nickname != null && update.leaveDays != null -> MyPageSideEffect.ProfileUpdated
+                            update.nickname != null -> MyPageSideEffect.NicknameUpdated
+                            else -> MyPageSideEffect.LeaveDaysUpdated
+                        }
+                    _sideEffect.tryEmit(effect)
                 }
-                _sideEffect.tryEmit(MyPageSideEffect.LeaveDaysUpdated)
-            }.onFailure {
-                _uiState.update { currentUiState ->
-                    currentUiState.copy(myPageInfo = currentMyPageInfo)
+
+                MyPageProfileUpdateResult.NicknameInUse ->
+                    showProfileSaveError(MyPageProfileEditorState.SaveError.NICKNAME_IN_USE)
+
+                MyPageProfileUpdateResult.InvalidInput ->
+                    showProfileSaveError(MyPageProfileEditorState.SaveError.INVALID_INPUT)
+
+                MyPageProfileUpdateResult.LoginRequired -> {
+                    _uiState.update { state -> state.copy(profileEditor = null, myPageInfo = null, isGuestMode = true) }
+                    _sideEffect.tryEmit(MyPageSideEffect.LoginRequired)
                 }
             }
         }
+    }
+
+    private fun showProfileSaveError(error: MyPageProfileEditorState.SaveError) {
+        _uiState.update { state -> state.copy(profileEditor = state.profileEditor?.copy(isSubmitting = false, saveError = error)) }
     }
 
     fun showDeleteScheduleDialog(periodId: Long) {
@@ -184,7 +238,7 @@ class MyPageViewModel(
             }.onSuccess { myPageInfo ->
                 _uiState.update { currentUiState ->
                     currentUiState.copy(
-                        myPageInfo = myPageInfo,
+                        myPageInfo = currentUiState.myPageInfo?.copy(selectedPeriods = myPageInfo.selectedPeriods),
                         pendingDeleteScheduleId = null,
                     )
                 }
@@ -216,7 +270,7 @@ class MyPageViewModel(
             }.onSuccess { myPageInfo ->
                 _uiState.update { currentUiState ->
                     currentUiState.copy(
-                        myPageInfo = myPageInfo,
+                        myPageInfo = currentUiState.myPageInfo?.copy(savedPlaces = myPageInfo.savedPlaces),
                         pendingDeletePlaceId = null,
                     )
                 }
