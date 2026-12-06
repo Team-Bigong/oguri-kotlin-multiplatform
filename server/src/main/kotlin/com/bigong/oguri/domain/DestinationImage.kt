@@ -17,4 +17,8 @@ class DestinationImage(
     var isThumbnail: Boolean = false,
     @Column(name = "sort_order")
     var sortOrder: Int = 1,
-)
+    @Column(name = "preview_url", columnDefinition = "TEXT")
+    var previewUrl: String? = null,
+) {
+    fun displayUrl(): String = previewUrl ?: imageUrl
+}

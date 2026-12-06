@@ -99,7 +99,7 @@ class DestinationService(
             }
 
         // 2. 이미지 리스트 및 찜 여부 확인
-        val thumbnailUrls = target.images.sortedBy { it.sortOrder }.map { it.imageUrl }
+        val orderedImages = target.images.sortedBy { it.sortOrder }
         val isSaved = savedDestinationRepository.findByMemberIdAndDestinationId(memberId, id) != null
 
         // 3. 마크다운 처리된 상세 설명
@@ -160,7 +160,8 @@ class DestinationService(
                     id = target.id.toLong(),
                     country = target.country?.name ?: "Unknown",
                     city = target.name,
-                    thumbnailUrls = thumbnailUrls,
+                    thumbnailUrls = orderedImages.map { it.imageUrl },
+                    previewUrls = orderedImages.map { it.displayUrl() },
                     isSaved = isSaved,
                     exchangeRateInfo = null,
                     relativeCostIndex = relativeCostIndex,

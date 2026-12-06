@@ -214,6 +214,10 @@ class AdminDestinationService(
         destination: Destination,
         request: AdminDestinationUpsertRequest,
     ) {
+        val existingPreviewsByImageUrl =
+            destinationImageRepository
+                .findAllByDestinationIdOrderBySortOrderAscIdAsc(destination.id)
+                .associate { it.imageUrl to it.previewUrl }
         destinationImageRepository.deleteAllByDestinationId(destination.id)
 
         request.images
@@ -223,6 +227,8 @@ class AdminDestinationService(
                     DestinationImage(
                         destination = destination,
                         imageUrl = image.imageUrl.trim(),
+                        previewUrl = image.previewUrl?.trim()?.takeIf { it.isNotEmpty() }
+                            ?: existingPreviewsByImageUrl[image.imageUrl.trim()],
                         isThumbnail = image.isThumbnail,
                         sortOrder = image.sortOrder,
                     ),
@@ -411,6 +417,7 @@ class AdminDestinationService(
                     AdminDestinationImageResponse(
                         id = image.id,
                         imageUrl = image.imageUrl,
+                        previewUrl = image.previewUrl,
                         isThumbnail = image.isThumbnail,
                         sortOrder = image.sortOrder,
                     )
