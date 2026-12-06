@@ -74,7 +74,7 @@ web/
 
 ## 기존 장소 사진의 미리보기 채우기
 
-서버의 Flyway V54 마이그레이션을 적용한 뒤 실행한다. 기존 확대용 파일의 경로와 URL은 유지한다. 각 사진의 미리보기만 같은 도시 폴더 아래 `photos/legacy-{imageId}-{generation}/preview.jpg`에 올리고 DB에 연결한다.
+서버의 Flyway V55 마이그레이션을 적용한 뒤 실행한다. 기존 확대용 파일의 경로와 URL은 유지한다. 각 사진의 미리보기만 같은 도시 폴더 아래 `photos/legacy-{imageId}-{generation}/preview.jpg`에 올리고 DB에 연결한다.
 
 스크립트는 PostgreSQL 연결 문자열을 `DATABASE_URL`에서 읽는다. 실제 업로드에는 대상 Firebase 버킷의 객체 읽기·생성 권한이 있는 Google Application Default Credentials가 필요하다. 기본 실행은 대상 건수만 조회하며, `--apply`를 추가하면 파일과 DB에 반영한다.
 
