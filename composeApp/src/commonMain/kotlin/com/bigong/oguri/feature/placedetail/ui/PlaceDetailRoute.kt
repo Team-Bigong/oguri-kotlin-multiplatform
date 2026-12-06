@@ -20,7 +20,6 @@ import com.bigong.oguri.core.platform.preloadShareContent
 import com.bigong.oguri.core.platform.shareContent
 import com.bigong.oguri.core.ui.component.LoginRequiredDialog
 import com.bigong.oguri.core.ui.component.OguriSnackBarType
-import com.bigong.oguri.core.ui.component.PreloadNetworkImages
 import com.bigong.oguri.core.ui.component.showOguriSnackbar
 import com.bigong.oguri.domain.model.TravelPlanSummary
 import com.bigong.oguri.feature.placedetail.ui.model.PlaceDetailSideEffect
@@ -75,7 +74,6 @@ fun PlaceDetailRoute(
     val shareFallbackUrl = stringResource(Res.string.share_default_fallback_url)
     val uriHandler = LocalUriHandler.current
     var isLoginRequiredDialogVisible by remember { mutableStateOf(false) }
-    val placeImageUrls: List<String> = placeDetailUiState.placeDetail?.thumbnailUrls.orEmpty()
     val sharePayload =
         placeDetailUiState.placeDetail?.let { placeDetail ->
             val shareTitle = sharePlaceTitleTemplate.replace($$"%1$s", placeDetail.city)
@@ -88,7 +86,7 @@ fun PlaceDetailRoute(
             SharePayload(
                 title = shareTitle,
                 description = sharePlaceDescription,
-                imageUrl = placeDetail.thumbnailUrls.firstOrNull().orEmpty(),
+                imageUrl = placeDetail.previewUrls.firstOrNull().orEmpty(),
                 deepLinkUrl = deepLinkUrl,
                 buttonTitle = shareButtonTitle,
                 fallbackMessage = shareFallbackMessage,
@@ -96,7 +94,6 @@ fun PlaceDetailRoute(
             )
         }
 
-    PreloadNetworkImages(imageUrls = placeImageUrls)
 
     LaunchedEffect(placeId, startDate, endDate) {
         placeDetailViewModel.loadPlaceDetail(

@@ -20,6 +20,7 @@ data class PlaceDetailResponse(
     val experiences: List<ExperienceResponse>,
     val flightUrl: String,
     val relevantPlaces: List<PlaceResponse>,
+    val previewUrls: List<String> = emptyList(),
 )
 
 @Serializable

@@ -11,6 +11,7 @@ data class PlaceDetail(
     val experiences: List<Experience>,
     val flightUrl: String,
     val relevantPlaces: List<Place>,
+    val previewUrls: List<String> = thumbnailUrls,
 )
 
 data class PlaceDetailTravelInformation(
