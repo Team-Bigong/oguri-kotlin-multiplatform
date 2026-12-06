@@ -213,6 +213,7 @@ android {
 
     defaultConfig {
         applicationId = "com.bigong.oguri"
+        resourceConfigurations += listOf("en", "ko", "ja", "zh")
         minSdk =
             libs.versions.android.minSdk
                 .get()

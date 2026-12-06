@@ -1,12 +1,14 @@
 package com.bigong.oguri.data.remote
 
+import com.bigong.oguri.core.network.AuthTokenStore
 import com.bigong.oguri.core.network.BASE_URL
+import com.bigong.oguri.core.network.RequestAccessToken
 import com.bigong.oguri.data.remote.model.request.DeleteMyPageSavedPlaceRequest
 import com.bigong.oguri.data.remote.model.request.DeleteMyPageSelectedPeriodRequest
 import com.bigong.oguri.data.remote.model.request.ManageSavedRecommendationRequest
-import com.bigong.oguri.data.remote.model.request.UpdateMemberDayOffRequest
-import com.bigong.oguri.data.remote.model.request.UpdateMyPageLeaveDaysRequest
+import com.bigong.oguri.data.remote.model.request.UpdateMyPageProfileRequest
 import com.bigong.oguri.data.remote.model.response.MemberMeResponse
+import com.bigong.oguri.data.remote.model.response.MyPageProfileResponse
 import com.bigong.oguri.data.remote.model.response.MyPageResponse
 import com.bigong.oguri.data.remote.model.response.MyPageSelectedPeriodResponse
 import dev.zacsweers.metro.Inject
@@ -15,7 +17,7 @@ import io.ktor.client.call.body
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.header
-import io.ktor.client.request.post
+import io.ktor.client.request.patch
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
@@ -38,29 +40,15 @@ class KtorMyPageRemoteDataSource(
         return memberMeResponse.toMyPageResponse().also { response -> cachedMyPageResponse = response }
     }
 
-    override suspend fun updateLeaveDays(request: UpdateMyPageLeaveDaysRequest): MyPageResponse {
-        authRequestExecutor.execute {
-            httpClient.post("$BASE_URL$MEMBER_DAY_OFF_API_PATH") {
-                header(HttpHeaders.ContentType, ContentType.Application.Json.toString())
-                setBody(
-                    UpdateMemberDayOffRequest(
-                        preferredDayOff = request.preferredLeaveDays,
-                        remainingDayOff = request.remainingLeaveDays,
-                    ),
-                )
-            }
+    override suspend fun updateProfile(request: UpdateMyPageProfileRequest): MyPageProfileResponse =
+        authRequestExecutor.executeForSession(AuthTokenStore.currentSession().version) { accessToken ->
+            httpClient
+                .patch("$BASE_URL$MEMBER_PROFILE_API_PATH") {
+                    attributes.put(RequestAccessToken, accessToken)
+                    header(HttpHeaders.ContentType, ContentType.Application.Json.toString())
+                    setBody(request)
+                }.body<MyPageProfileResponse>()
         }
-
-        val currentMyPageResponse = cachedMyPageResponse ?: getMyPageResponse()
-
-        return currentMyPageResponse
-            .copy(
-                remainingLeaveDays = request.remainingLeaveDays,
-                preferredLeaveDays = request.preferredLeaveDays,
-            ).also { response ->
-                cachedMyPageResponse = response
-            }
-    }
 
     override suspend fun deleteSelectedPeriod(request: DeleteMyPageSelectedPeriodRequest): MyPageResponse {
         val currentMyPageResponse = cachedMyPageResponse ?: getMyPageResponse()
@@ -157,7 +145,7 @@ class KtorMyPageRemoteDataSource(
 
     private companion object {
         private const val MEMBER_ME_API_PATH = "/api/v1/members/me"
-        private const val MEMBER_DAY_OFF_API_PATH = "/api/v1/members/day-off"
+        private const val MEMBER_PROFILE_API_PATH = "/api/v1/members/me/profile"
         private const val MEMBER_SAVED_RECOMMENDATIONS_API_PATH = "/api/v1/members/saved-recommendations"
         private const val MEMBER_SAVED_DESTINATIONS_API_PATH = "/api/v1/members/saved-destinations"
     }
