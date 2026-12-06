@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react"
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   ADMIN_SESSION_EXPIRED, ApiError, adminApiClient, adminAuthApi, adminErrorText, clearAdminAccessToken,
   getAdminAccessToken, getAdminSessionVersion, restoreAdminSession, setAdminAccessToken
@@ -96,6 +96,9 @@ type UseAdminDataManagementResult = {
   loadDestinationToForm: (destination: Destination) => Promise<void>
   loadCountryToForm: (country: Country) => void
 }
+
+const getDestinationImageUrls = (images: DestinationFormState["images"]): string[] =>
+  images.flatMap(({ imageUrl, previewUrl }) => previewUrl ? [imageUrl, previewUrl] : [imageUrl])
 
 export const useAdminDataManagement = (activeTab: AdminTab | null): UseAdminDataManagementResult => {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => Boolean(getAdminAccessToken()))
@@ -381,6 +384,7 @@ export const useAdminDataManagement = (activeTab: AdminTab | null): UseAdminData
       weatherPrecipitationMm2: parseOptionalDecimal(state.weatherPrecipitationMm2),
       images: state.images.map((image) => ({
         imageUrl: image.imageUrl,
+        previewUrl: image.previewUrl,
         sortOrder: image.sortOrder,
         isThumbnail: image.isThumbnail
       })),
@@ -400,7 +404,8 @@ export const useAdminDataManagement = (activeTab: AdminTab | null): UseAdminData
     }
 
     const deleteResults = await Promise.allSettled(
-      imageUrls.map((imageUrl) => deleteImageFromFirebaseStorageByUrl(imageUrl))
+      Array.from(new Map(imageUrls.map((url) => [parseFirebaseObjectPathFromImageUrl(url) ?? url, url])).values())
+        .map(deleteImageFromFirebaseStorageByUrl)
     )
 
     return deleteResults.filter((result) => result.status === "rejected").length
@@ -413,21 +418,30 @@ export const useAdminDataManagement = (activeTab: AdminTab | null): UseAdminData
     }
   }, [deleteImagesInFirebaseStorage])
 
+  const destinationSaveInProgress = useRef(false)
   const submitDestination = useCallback(async () => {
+    if (destinationSaveInProgress.current) {
+      return
+    }
+    destinationSaveInProgress.current = true
     setErrorMessage("")
     setNoticeMessage("")
 
     try {
       const payload = createDestinationPayload(destinationFormState)
+      const currentImageUrls = getDestinationImageUrls(destinationFormState.images)
       const currentImageObjectPathSet = new Set(
-        destinationFormState.images
-          .map((image) => parseFirebaseObjectPathFromImageUrl(image.imageUrl))
+        currentImageUrls
+          .map(parseFirebaseObjectPathFromImageUrl)
           .filter((objectPath): objectPath is string => objectPath != null)
       )
-      const removedExistingImageUrls = destinationFormState.existingImageUrls.filter((imageUrl) => {
+      const removedImageUrls = [
+        ...destinationFormState.existingImageUrls,
+        ...destinationFormState.newlyUploadedImageUrls
+      ].filter((imageUrl) => {
         const objectPath = parseFirebaseObjectPathFromImageUrl(imageUrl)
         if (objectPath == null) {
-          return !destinationFormState.images.some((image) => image.imageUrl === imageUrl)
+          return !currentImageUrls.includes(imageUrl)
         }
         return !currentImageObjectPathSet.has(objectPath)
       })
@@ -449,24 +463,28 @@ export const useAdminDataManagement = (activeTab: AdminTab | null): UseAdminData
         setNoticeMessage("장소를 등록했어요.")
       } else {
         await adminApiClient.put<Destination>(`/api/admin/v1/destinations/${destinationFormState.selectedId}`, payload)
-        const failedDeleteCount = await deleteImagesInFirebaseStorage([
-          ...removedExistingImageUrls,
-          ...removedExistingExperienceThumbnailUrls
-        ])
-        if (failedDeleteCount > 0) {
-          setNoticeMessage(`장소를 저장했어요. 이전 이미지 ${failedDeleteCount}개는 Firebase에서 지우지 못했어요.`)
-        } else {
-          setNoticeMessage("장소를 저장했어요.")
-        }
+        setNoticeMessage("장소를 저장했어요.")
+      }
+      const failedDeleteCount = await deleteImagesInFirebaseStorage([
+        ...removedImageUrls,
+        ...removedExistingExperienceThumbnailUrls
+      ])
+      if (failedDeleteCount > 0) {
+        setNoticeMessage(`장소를 저장했어요. Firebase에서 사진 ${failedDeleteCount}장을 지우지 못했어요.`)
       }
       setDestinationFormState(createInitialDestinationFormState())
       await loadAll()
     } catch (error) {
       setErrorMessage(adminErrorText(error, "장소를 저장하지 못했어요. 다시 시도해 주세요."))
+    } finally {
+      destinationSaveInProgress.current = false
     }
   }, [createDestinationPayload, deleteImagesInFirebaseStorage, destinationFormState, loadAll])
 
   const deleteDestination = useCallback(async (destinationId: number) => {
+    if (destinationSaveInProgress.current) {
+      return
+    }
     setErrorMessage("")
     setNoticeMessage("")
 
@@ -478,7 +496,7 @@ export const useAdminDataManagement = (activeTab: AdminTab | null): UseAdminData
       await adminApiClient.delete<void>(`/api/admin/v1/destinations/${destinationId}`)
       setDestinationFormState(current => current.selectedId === destinationId ? createInitialDestinationFormState() : current)
       const failedDeleteCount = await deleteImagesInFirebaseStorage([
-        ...(targetDestination?.images.map((image) => image.imageUrl) ?? []),
+        ...getDestinationImageUrls(targetDestination?.images ?? []),
         ...(targetDestination?.experiences.map((experience) => experience.thumbnailUrl) ?? []),
         ...pendingUploadUrls
       ])
@@ -629,6 +647,9 @@ export const useAdminDataManagement = (activeTab: AdminTab | null): UseAdminData
   }, [loadAll])
 
   const resetDestinationFormWithCleanup = useCallback(async (): Promise<void> => {
+    if (destinationSaveInProgress.current) {
+      return
+    }
     await cleanupPendingUploadedImages(
       destinationFormState.newlyUploadedImageUrls,
       destinationFormState.newlyUploadedExperienceThumbnailUrls
@@ -637,6 +658,9 @@ export const useAdminDataManagement = (activeTab: AdminTab | null): UseAdminData
   }, [cleanupPendingUploadedImages, destinationFormState.newlyUploadedExperienceThumbnailUrls, destinationFormState.newlyUploadedImageUrls])
 
   const loadDestinationToForm = useCallback(async (destination: Destination): Promise<void> => {
+    if (destinationSaveInProgress.current) {
+      return
+    }
     await cleanupPendingUploadedImages(
       destinationFormState.newlyUploadedImageUrls,
       destinationFormState.newlyUploadedExperienceThumbnailUrls
@@ -662,6 +686,7 @@ export const useAdminDataManagement = (activeTab: AdminTab | null): UseAdminData
       weatherPrecipitationMm2: destination.weatherPrecipitationMm2 == null ? "" : String(destination.weatherPrecipitationMm2),
       images: destination.images.map((image) => ({
         imageUrl: image.imageUrl,
+        previewUrl: image.previewUrl,
         isThumbnail: image.isThumbnail,
         sortOrder: image.sortOrder
       })),
@@ -672,7 +697,7 @@ export const useAdminDataManagement = (activeTab: AdminTab | null): UseAdminData
         link: experience.link,
         sortOrder: experience.sortOrder
       })),
-      existingImageUrls: destination.images.map((image) => image.imageUrl),
+      existingImageUrls: getDestinationImageUrls(destination.images),
       existingExperienceThumbnailUrls: destination.experiences.map((experience) => experience.thumbnailUrl),
       newlyUploadedImageUrls: [],
       newlyUploadedExperienceThumbnailUrls: []

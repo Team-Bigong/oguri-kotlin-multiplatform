@@ -8,6 +8,7 @@ export type Country = {
 export type DestinationImage = {
   id: number
   imageUrl: string
+  previewUrl?: string | null
   isThumbnail: boolean
   sortOrder: number
 }
@@ -44,6 +45,7 @@ export type DestinationExperience = {
 
 export type DestinationImageRequest = {
   imageUrl: string
+  previewUrl?: string | null
   isThumbnail: boolean
   sortOrder: number
 }
