@@ -133,30 +133,19 @@ export const useDestinationImageFormActions = ({
   }, [destinationFormState.experiences, destinationFormState.newlyUploadedExperienceThumbnailUrls, setDestinationFormState, setErrorMessage])
 
   const handleRemoveDestinationImage = useCallback((destinationImageIndex: number): void => {
-    void (async () => {
-      const targetImage = destinationFormState.images[destinationImageIndex]
-      const shouldDeleteImmediately = targetImage != null &&
-        destinationFormState.newlyUploadedImageUrls.includes(targetImage.imageUrl)
-
-      if (shouldDeleteImmediately) {
-        try {
-          await deleteImageFromFirebaseStorageByUrl(targetImage.imageUrl)
-        } catch (error) {
-          setErrorMessage("이미지 삭제 중 오류가 발생했습니다. 다시 시도해주세요.")
-          return
-        }
-      }
-
-      setDestinationFormState((previousState) => ({
+    setDestinationFormState((previousState) => {
+      const remainingImages = previousState.images.filter((_, index) => index !== destinationImageIndex)
+      const hasRepresentative = remainingImages.some((image) => image.isThumbnail)
+      return {
         ...previousState,
-        images: previousState.images
-          .filter((_, targetIndex) => targetIndex !== destinationImageIndex)
-          .map((targetImageInList, sequence) => ({ ...targetImageInList, sortOrder: sequence + 1 })),
-        newlyUploadedImageUrls: previousState.newlyUploadedImageUrls
-          .filter((imageUrl) => imageUrl !== (targetImage?.imageUrl ?? ""))
-      }))
-    })()
-  }, [destinationFormState.images, destinationFormState.newlyUploadedImageUrls, setDestinationFormState, setErrorMessage])
+        images: remainingImages.map((image, index) => ({
+          ...image,
+          sortOrder: index + 1,
+          isThumbnail: image.isThumbnail || (!hasRepresentative && index === 0)
+        }))
+      }
+    })
+  }, [setDestinationFormState])
 
   return {
     handleImageFileSelection,

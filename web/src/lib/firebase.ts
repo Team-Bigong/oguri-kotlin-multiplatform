@@ -16,8 +16,28 @@ const firebaseStorage = getStorage(firebaseApplication)
 
 export const uploadImageToFirebaseStorage = async (binary: Blob, objectPath: string): Promise<string> => {
   const storageReference = ref(firebaseStorage, objectPath)
-  await uploadBytes(storageReference, binary, { contentType: "image/jpeg" })
-  return getDownloadURL(storageReference)
+  await uploadBytes(storageReference, binary, { contentType: binary.type })
+  try {
+    return await getDownloadURL(storageReference)
+  } catch (error) {
+    await deleteObject(storageReference).catch(() => undefined)
+    throw error
+  }
+}
+
+export const uploadDestinationImagePair = async (
+  original: Blob,
+  preview: Blob,
+  directory: string
+): Promise<{ imageUrl: string; previewUrl: string }> => {
+  const imageUrl = await uploadImageToFirebaseStorage(original, `${directory}/original.jpg`)
+  try {
+    const previewUrl = await uploadImageToFirebaseStorage(preview, `${directory}/preview.jpg`)
+    return { imageUrl, previewUrl }
+  } catch (error) {
+    await deleteImageFromFirebaseStorageByUrl(imageUrl).catch(() => undefined)
+    throw error
+  }
 }
 
 const extractObjectPathFromFirebaseStorageUrl = (imageUrl: string): string => {

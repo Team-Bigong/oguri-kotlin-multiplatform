@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { cropAndCompressImage } from "../../../lib/imageProcessing"
-import { deleteImageFromFirebaseStorageByUrl, uploadImageToFirebaseStorage } from "../../../lib/firebase"
+import { cropAndCompressImage, DESTINATION_IMAGE_SPEC, DESTINATION_PREVIEW_SPEC, EXPERIENCE_THUMBNAIL_SPEC } from "../../../lib/imageProcessing"
+import { deleteImageFromFirebaseStorageByUrl, uploadDestinationImagePair, uploadImageToFirebaseStorage } from "../../../lib/firebase"
 import {
   CropDragState,
   CropSessionState,
@@ -11,8 +11,6 @@ import {
 import {
   CROP_MINIMUM_SIZE_PX,
   EXPERIENCE_IMAGE_ASPECT_RATIO,
-  EXPERIENCE_IMAGE_OUTPUT_WIDTH_PX,
-  PLACE_IMAGE_OUTPUT_WIDTH_PX,
   PLACE_IMAGE_PRIMARY_ASPECT_RATIO,
   PLACE_IMAGE_SECONDARY_ASPECT_RATIO,
   clampGuideRectWithinCropArea,
@@ -20,7 +18,6 @@ import {
   createGuideRect,
   createInitialCropArea,
   parseExperienceSequenceNumberFromThumbnailUrl,
-  parseImageSequenceNumberFromImageUrl,
   validateStoragePathSegment
 } from "../utils/adminHelpers"
 
@@ -230,80 +227,31 @@ export const useDestinationImageCrop = ({
     }
   }, [setErrorMessage, setNoticeMessage])
 
-  const uploadCroppedDestinationImage = useCallback(async (binary: Blob): Promise<void> => {
-    const countryPathSegment = validateStoragePathSegment(destinationFormState.storageCountrySlug, "Storage 국가 경로")
-    const cityPathSegment = validateStoragePathSegment(destinationFormState.storageCitySlug, "Storage 도시 경로")
-    const currentMaximumImageSequenceNumber = destinationFormState.images.reduce(
-      (maximumSequenceNumber, image) => {
-        const parsedSequenceNumber = parseImageSequenceNumberFromImageUrl(image.imageUrl)
-        return parsedSequenceNumber == null
-          ? maximumSequenceNumber
-          : Math.max(maximumSequenceNumber, parsedSequenceNumber)
-      },
-      0
-    )
-    const imageSequenceNumber = currentMaximumImageSequenceNumber + 1
-    const objectPath = `places/${countryPathSegment}/${cityPathSegment}/${imageSequenceNumber}.jpg`
-    const imageUrl = await uploadImageToFirebaseStorage(binary, objectPath)
+  const uploadCroppedDestinationImage = useCallback(async (
+    original: Blob,
+    preview: Blob,
+    replaceIndex: number | null
+  ): Promise<void> => {
+    const country = validateStoragePathSegment(destinationFormState.storageCountrySlug, "Storage 국가 경로")
+    const city = validateStoragePathSegment(destinationFormState.storageCitySlug, "Storage 도시 경로")
+    const directory = `places/${country}/${city}/photos/${crypto.randomUUID()}`
+    const uploaded = await uploadDestinationImagePair(original, preview, directory)
 
     setDestinationFormState((previousState) => {
-      const hasThumbnail = previousState.images.some((image) => image.isThumbnail)
+      const images = replaceIndex == null
+        ? [...previousState.images, {
+            ...uploaded,
+            isThumbnail: !previousState.images.some((image) => image.isThumbnail),
+            sortOrder: previousState.images.length + 1
+          }]
+        : previousState.images.map((image, index) => index === replaceIndex ? { ...image, ...uploaded } : image)
       return {
         ...previousState,
-        images: [
-          ...previousState.images,
-          {
-            imageUrl,
-            isThumbnail: !hasThumbnail,
-            sortOrder: previousState.images.length + 1
-          }
-        ],
-        newlyUploadedImageUrls: [...previousState.newlyUploadedImageUrls, imageUrl]
+        images,
+        newlyUploadedImageUrls: [...previousState.newlyUploadedImageUrls, uploaded.imageUrl, uploaded.previewUrl]
       }
     })
-  }, [destinationFormState.images, destinationFormState.storageCitySlug, destinationFormState.storageCountrySlug, setDestinationFormState])
-
-  const replaceCroppedDestinationImage = useCallback(async (
-    destinationImageIndex: number,
-    binary: Blob
-  ): Promise<void> => {
-    const countryPathSegment = validateStoragePathSegment(destinationFormState.storageCountrySlug, "Storage 국가 경로")
-    const cityPathSegment = validateStoragePathSegment(destinationFormState.storageCitySlug, "Storage 도시 경로")
-    const currentMaximumImageSequenceNumber = destinationFormState.images.reduce(
-      (maximumSequenceNumber, image) => {
-        const parsedSequenceNumber = parseImageSequenceNumberFromImageUrl(image.imageUrl)
-        return parsedSequenceNumber == null
-          ? maximumSequenceNumber
-          : Math.max(maximumSequenceNumber, parsedSequenceNumber)
-      },
-      0
-    )
-    const imageSequenceNumber = currentMaximumImageSequenceNumber + 1
-    const objectPath = `places/${countryPathSegment}/${cityPathSegment}/${imageSequenceNumber}.jpg`
-    const replacedImageUrl = await uploadImageToFirebaseStorage(binary, objectPath)
-    const currentImageUrl = destinationFormState.images[destinationImageIndex]?.imageUrl ?? ""
-
-    if (currentImageUrl.length > 0 && destinationFormState.newlyUploadedImageUrls.includes(currentImageUrl)) {
-      await deleteImageFromFirebaseStorageByUrl(currentImageUrl)
-    }
-
-    setDestinationFormState((previousState) => ({
-      ...previousState,
-      images: previousState.images.map((image, index) => {
-        if (index !== destinationImageIndex) {
-          return image
-        }
-        return {
-          ...image,
-          imageUrl: replacedImageUrl
-        }
-      }),
-      newlyUploadedImageUrls: [
-        ...previousState.newlyUploadedImageUrls.filter((imageUrl) => imageUrl !== currentImageUrl),
-        replacedImageUrl
-      ]
-    }))
-  }, [destinationFormState.images, destinationFormState.newlyUploadedImageUrls, destinationFormState.storageCitySlug, destinationFormState.storageCountrySlug, setDestinationFormState])
+  }, [destinationFormState.storageCitySlug, destinationFormState.storageCountrySlug, setDestinationFormState])
 
   const uploadCroppedExperienceThumbnail = useCallback(async (
     experienceIndex: number,
@@ -365,31 +313,27 @@ export const useDestinationImageCrop = ({
     beginUploadTask("preparing")
 
     try {
-      const outputWidth = cropSessionState.targetType === "experience"
-        ? EXPERIENCE_IMAGE_OUTPUT_WIDTH_PX
-        : PLACE_IMAGE_OUTPUT_WIDTH_PX
-      const croppedBinary = await cropAndCompressImage(cropSessionItem.file, {
+      const crop = {
         sourceX: cropSessionState.cropArea.x,
         sourceY: cropSessionState.cropArea.y,
         sourceWidth: cropSessionState.cropArea.width,
-        sourceHeight: cropSessionState.cropArea.height,
-        outputWidth
-      })
+        sourceHeight: cropSessionState.cropArea.height
+      }
 
-      setCurrentUploadStage("uploading")
       if (cropSessionState.targetType === "destination") {
-        setUploadingDestinationImageCount((previousCount) => previousCount + 1)
-        if (cropSessionState.applyMode === "replace") {
-          const destinationImageIndex = cropSessionState.destinationImageIndex
-          if (destinationImageIndex == null) {
-            throw new Error("수정할 장소 사진 인덱스를 확인할 수 없습니다.")
-          }
-          await replaceCroppedDestinationImage(destinationImageIndex, croppedBinary)
-        } else {
-          await uploadCroppedDestinationImage(croppedBinary)
+        const replaceIndex = cropSessionState.destinationImageIndex
+        if (cropSessionState.applyMode === "replace" && replaceIndex == null) {
+          throw new Error("수정할 장소 사진 인덱스를 확인할 수 없습니다.")
         }
+        const original = await cropAndCompressImage(cropSessionItem.file, DESTINATION_IMAGE_SPEC, crop)
+        const preview = await cropAndCompressImage(cropSessionItem.file, DESTINATION_PREVIEW_SPEC, crop)
+        setCurrentUploadStage("uploading")
+        setUploadingDestinationImageCount((previousCount) => previousCount + 1)
+        await uploadCroppedDestinationImage(original, preview, replaceIndex)
         setUploadingDestinationImageCount((previousCount) => Math.max(0, previousCount - 1))
       } else {
+        const croppedBinary = await cropAndCompressImage(cropSessionItem.file, EXPERIENCE_THUMBNAIL_SPEC, crop)
+        setCurrentUploadStage("uploading")
         const experienceIndex = cropSessionState.experienceIndex
         if (experienceIndex == null) {
           throw new Error("체험 인덱스를 확인할 수 없습니다.")
@@ -436,7 +380,7 @@ export const useDestinationImageCrop = ({
     } finally {
       endUploadTask()
     }
-  }, [beginUploadTask, closeCropSession, cropSessionItem, cropSessionState, endUploadTask, replaceCroppedDestinationImage, setErrorMessage, setNoticeMessage, uploadCroppedDestinationImage, uploadCroppedExperienceThumbnail])
+  }, [beginUploadTask, closeCropSession, cropSessionItem, cropSessionState, endUploadTask, setErrorMessage, setNoticeMessage, uploadCroppedDestinationImage, uploadCroppedExperienceThumbnail])
 
   const beginMoveCropArea = useCallback((event: React.MouseEvent<HTMLDivElement>): void => {
     if (cropSessionState == null) {

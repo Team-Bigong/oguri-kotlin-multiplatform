@@ -15,8 +15,6 @@ import {
 export const PLACE_IMAGE_PRIMARY_ASPECT_RATIO = 100 / 87
 export const PLACE_IMAGE_SECONDARY_ASPECT_RATIO = 100 / 67
 export const EXPERIENCE_IMAGE_ASPECT_RATIO = 100 / 60
-export const PLACE_IMAGE_OUTPUT_WIDTH_PX = 1280
-export const EXPERIENCE_IMAGE_OUTPUT_WIDTH_PX = 1200
 export const CROP_MINIMUM_SIZE_PX = 120
 export const IMAGE_DOWNLOAD_TIMEOUT_MILLISECONDS = 10_000
 
@@ -89,6 +87,7 @@ export const normalizeDestination = (destination: DestinationApiResponse): Desti
       id: image.id,
       imageUrl: image.imageUrl,
       sortOrder: image.sortOrder,
+      previewUrl: image.previewUrl,
       isThumbnail: image.isThumbnail ?? image.thumbnail ?? false
     })),
     experiences: destination.experiences
@@ -116,23 +115,6 @@ export const parseStorageSlugsFromImageUrl = (imageUrl: string): { countrySlug: 
   }
 
   return { countrySlug: "", citySlug: "" }
-}
-
-export const parseImageSequenceNumberFromImageUrl = (imageUrl: string): number | null => {
-  try {
-    const parsedUrl = new URL(imageUrl)
-    const objectPathEncoded = parsedUrl.pathname.split("/o/")[1] ?? ""
-    const objectPath = decodeURIComponent(objectPathEncoded)
-    const fileName = objectPath.split("/").pop() ?? ""
-    const sequenceText = fileName.replace(/\.jpg$/i, "")
-    const parsedSequence = Number(sequenceText)
-    if (Number.isInteger(parsedSequence) && parsedSequence > 0) {
-      return parsedSequence
-    }
-  } catch (error) {
-    return null
-  }
-  return null
 }
 
 export const parseExperienceSequenceNumberFromThumbnailUrl = (thumbnailUrl: string): number | null => {
