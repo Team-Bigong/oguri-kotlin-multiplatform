@@ -125,7 +125,7 @@ fun PlaceDetailScreen(
                 ) {
                     item {
                         PlaceDetailImagePager(
-                            imageUrls = placeDetail.thumbnailUrls,
+                            imageUrls = placeDetail.previewUrls,
                             onImageClick = { pageIndex ->
                                 onPhotoClick(placeDetail.thumbnailUrls, pageIndex)
                             },
