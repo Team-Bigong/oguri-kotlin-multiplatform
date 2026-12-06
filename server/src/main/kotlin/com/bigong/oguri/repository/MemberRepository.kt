@@ -11,9 +11,13 @@ import org.springframework.stereotype.Repository
 interface MemberRepository : JpaRepository<Member, String> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select member from Member member where member.id = :memberId")
-    fun findForTravelCreation(memberId: String): Member?
+    fun findForUpdate(memberId: String): Member?
 
-    fun existsByNickname(nickname: String): Boolean
+    @Query(
+        value = "select exists(select 1 from members where member_nickname_key(nickname) collate \"C\" = :nickname)",
+        nativeQuery = true,
+    )
+    fun existsByNormalizedNickname(nickname: String): Boolean
 
     fun findAllByOrderByUpdatedAtDesc(): List<Member>
 }

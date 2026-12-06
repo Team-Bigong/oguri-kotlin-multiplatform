@@ -152,7 +152,7 @@ class TravelCollaborationService(
         sessionId: UUID? = null,
     ): JoinedTravelPlan {
         planService.requireMember(memberId)
-        if (members.findForTravelCreation(memberId) == null) throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
+        if (members.findForUpdate(memberId) == null) throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
         val hash = hash(token)
         val planId = lookupPlanId(hash)
         val plan = plans.findForUpdate(planId) ?: throw TravelInviteException(HttpStatus.GONE, "INVITE_TRIP_DELETED")
@@ -208,7 +208,7 @@ class TravelCollaborationService(
         memberId: String,
         planId: UUID,
     ) {
-        if (members.findForTravelCreation(memberId) == null) throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
+        if (members.findForUpdate(memberId) == null) throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
         val plan = planService.accessiblePlan(memberId, planId, write = true)
         if (collaboration.ownershipTarget(planId) != memberId) throw ResponseStatusException(HttpStatus.FORBIDDEN)
         val previousOwner = plan.ownerId
@@ -263,7 +263,7 @@ class TravelCollaborationService(
         memberId: String,
         administrative: Boolean,
     ) {
-        if (members.findForTravelCreation(memberId) == null) throw ResponseStatusException(HttpStatus.NOT_FOUND)
+        if (members.findForUpdate(memberId) == null) throw ResponseStatusException(HttpStatus.NOT_FOUND)
         collaboration.lockMemberPlans(memberId).forEach { planId ->
             val plan = plans.findForUpdate(planId) ?: return@forEach
             if (plan.ownerId == memberId) {

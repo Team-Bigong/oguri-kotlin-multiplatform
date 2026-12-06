@@ -35,6 +35,8 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneOffset
 import java.util.UUID
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
 import javax.sql.DataSource
 
 @EnabledIfEnvironmentVariable(named = "TRAVEL_TEST_DATABASE_URL", matches = "jdbc:postgresql:.*")
@@ -249,6 +251,56 @@ class TravelHttpIntegrationTest {
         request("GET", settings, 404, member)
     }
 
+    @Test
+    fun `프로필의 닉네임과 연차를 함께 저장하고 중복이면 모두 유지한다`() {
+        val member = memberToken()
+        val other = memberToken()
+        val update = mapOf(
+            "nickname" to "\u3000오구리_42 ",
+            "dayOff" to mapOf("preferredDayOff" to 2, "remainingDayOff" to 15),
+        )
+        request("PATCH", PROFILE_PATH, 401, body = update)
+        request("PATCH", PROFILE_PATH, 400, member, mapOf("nickname" to "__"))
+        request("PATCH", PROFILE_PATH, 400, member, mapOf("dayOff" to mapOf("remainingDayOff" to 2)))
+        val saved = request("PATCH", PROFILE_PATH, 200, member, update)
+        assertEquals("오구리_42", saved.path("nickname").asText())
+        assertEquals(2, saved.path("preferredDayOff").asInt())
+        assertEquals(15, saved.path("remainingDayOff").asInt())
+        assertEquals(saved, request("PATCH", PROFILE_PATH, 200, member, update))
+
+        request("PATCH", PROFILE_PATH, 409, other, update)
+        val unchanged = request("GET", "/members/me", 200, other)
+        assertEquals("", unchanged.path("nickname").asText())
+        assertEquals(3, unchanged.path("remainingDayOff").asInt())
+    }
+
+    @Test
+    fun `동시에 같은 닉네임을 저장하면 한 회원만 등록된다`() {
+        val first = memberToken()
+        val second = memberToken()
+        val nickname = mapOf("nickname" to "동시저장_42")
+        val requests = listOf(first, second).map { token ->
+            CompletableFuture.supplyAsync { sendRequest("PATCH", PROFILE_PATH, token, nickname).statusCode() }
+        }
+
+        assertEquals(listOf(200, 409), requests.map { it.get(15, TimeUnit.SECONDS) }.sorted())
+    }
+
+    @Test
+    fun `기존 연차 요청과 닉네임 변경이 동시에 저장된다`() {
+        val member = memberToken()
+        val nickname = CompletableFuture.supplyAsync {
+            request("PATCH", PROFILE_PATH, 200, member, mapOf("nickname" to "연차동시_42"))
+        }
+        request("POST", "/members/day-off", 200, member, mapOf("preferredDayOff" to 4, "remainingDayOff" to 23))
+        nickname.get(15, TimeUnit.SECONDS)
+
+        val saved = request("GET", "/members/me", 200, member)
+        assertEquals("연차동시_42", saved.path("nickname").asText())
+        assertEquals(4, saved.path("preferredDayOff").asInt())
+        assertEquals(23, saved.path("remainingDayOff").asInt())
+    }
+
     private fun markReminderSent(id: UUID) {
         // Set up the server state after provider acceptance without sending a real notification.
         val changed =
@@ -272,6 +324,17 @@ class TravelHttpIntegrationTest {
         token: String? = null,
         body: Any? = null,
     ): JsonNode {
+        val response = sendRequest(method, path, token, body)
+        assertEquals(expected, response.statusCode(), "$method $path")
+        return if (response.body().isBlank()) json.nullNode() else json.readTree(response.body())
+    }
+
+    private fun sendRequest(
+        method: String,
+        path: String,
+        token: String?,
+        body: Any?,
+    ): HttpResponse<String> {
         val builder = HttpRequest.newBuilder(URI.create("http://127.0.0.1:$port/api/v1$path")).timeout(Duration.ofSeconds(10))
         if (token != null) builder.header("Authorization", "Bearer $token")
         val publisher =
@@ -281,12 +344,11 @@ class TravelHttpIntegrationTest {
                 builder.header("Content-Type", "application/json")
                 HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body))
             }
-        val response = client.send(builder.method(method, publisher).build(), HttpResponse.BodyHandlers.ofString())
-        assertEquals(expected, response.statusCode(), "$method $path")
-        return if (response.body().isBlank()) json.nullNode() else json.readTree(response.body())
+        return client.send(builder.method(method, publisher).build(), HttpResponse.BodyHandlers.ofString())
     }
 
     companion object {
+        private const val PROFILE_PATH = "/members/me/profile"
         private val schema = "travel_http_" + UUID.randomUUID().toString().replace("-", "")
 
         @JvmStatic

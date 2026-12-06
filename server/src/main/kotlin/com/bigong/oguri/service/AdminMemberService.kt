@@ -53,9 +53,8 @@ class AdminMemberService(
         validateDayOff(request.preferredDayOff, request.remainingDayOff)
 
         val member =
-            memberRepository.findById(memberId).orElseThrow {
-                ResponseStatusException(HttpStatus.NOT_FOUND, "회원을 찾을 수 없습니다. id=$memberId")
-            }
+            memberRepository.findForUpdate(memberId)
+                ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "회원을 찾을 수 없습니다. id=$memberId")
 
         member.nickname = normalizeNullableText(request.nickname)
         member.completeOnboarding(request.preferredDayOff, request.remainingDayOff)
