@@ -3,8 +3,10 @@ package com.bigong.oguri.controller
 import com.bigong.oguri.config.analyticsActionContext
 import com.bigong.oguri.config.resolveMemberId
 import com.bigong.oguri.dto.request.MemberDayOffRequest
-import com.bigong.oguri.dto.response.MemberMeResponse
+import com.bigong.oguri.dto.request.MemberProfileUpdateRequest
 import com.bigong.oguri.dto.request.SaveRecommendationRequest
+import com.bigong.oguri.dto.response.MemberMeResponse
+import com.bigong.oguri.dto.response.MemberProfileResponse
 import com.bigong.oguri.service.DestinationService
 import com.bigong.oguri.service.MemberService
 import com.bigong.oguri.service.SavedRecommendationService
@@ -24,6 +26,13 @@ class MemberController(
     @Operation(summary = "내 정보 조회", description = "현재 로그인된 유저의 프로필 및 연차 설정 정보를 조회합니다.")
     @GetMapping("/me")
     fun getMyInfo(request: HttpServletRequest): MemberMeResponse = memberService.getMyInfo(request.resolveMemberId())
+
+    @Operation(summary = "프로필 설정 수정", description = "닉네임과 연차 설정 중 전달한 항목을 함께 저장합니다.")
+    @PatchMapping("/me/profile")
+    fun updateMyProfile(
+        @RequestBody request: MemberProfileUpdateRequest,
+        httpServletRequest: HttpServletRequest,
+    ): MemberProfileResponse = memberService.updateMyProfile(httpServletRequest.resolveMemberId(), request.nickname, request.dayOff)
 
     @Operation(summary = "연차 정보 수정", description = "사용자의 선호 연차 및 잔여 연차 정보를 업데이트합니다.")
     @PostMapping("/day-off")
