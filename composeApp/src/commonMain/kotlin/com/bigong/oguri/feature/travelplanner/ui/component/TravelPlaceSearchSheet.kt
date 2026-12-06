@@ -17,12 +17,14 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.DividerDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -33,6 +35,7 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -54,6 +57,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -73,6 +77,7 @@ import com.bigong.oguri.core.designsystem.Neutral40
 import com.bigong.oguri.core.designsystem.OguriTheme
 import com.bigong.oguri.core.util.extension.consumeVerticalDragForBottomSheetContent
 import com.bigong.oguri.core.util.extension.dismissKeyboardOnOutsideTouch
+import com.bigong.oguri.core.util.extension.noRippleClickable
 import com.bigong.oguri.domain.model.TravelPlace
 import com.bigong.oguri.domain.model.TravelPlaceAttribution
 import com.bigong.oguri.domain.model.TravelPlan
@@ -109,9 +114,7 @@ internal fun TravelPlaceSearchSheet(
 ) {
     val search = state.placeSearch ?: return
     val colors = OguriTheme.colors
-    val focus = LocalFocusManager.current
-    val keyboard = LocalSoftwareKeyboardController.current
-    val keyboardVisible by rememberUpdatedState(WindowInsets.ime.getBottom(LocalDensity.current) > 0)
+    var dismissSheetKeyboard by remember { mutableStateOf<(() -> Unit)?>(null) }
     val day = state.selectedDay
     val draft = state.visitDraft
     var manual by rememberSaveable { mutableStateOf(draft != null) }
@@ -130,35 +133,75 @@ internal fun TravelPlaceSearchSheet(
             }
         }
     }
-    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = {
-        if (it != SheetValue.Hidden) true
-        else if (keyboardVisible) {
-            focus.clearFocus(force = true)
-            keyboard?.hide()
-            false
-        } else if (!canDismiss) false
-        else if (hasDraft) {
-            confirmDiscard = true
-            false
-        } else true
-    })
+    val confirmSheetChange by rememberUpdatedState<(SheetValue) -> Boolean> { target ->
+        val dismissKeyboard = dismissSheetKeyboard
+        when {
+            target != SheetValue.Hidden -> true
+            dismissKeyboard != null -> {
+                dismissKeyboard()
+                false
+            }
+            !canDismiss -> false
+            hasDraft -> {
+                confirmDiscard = true
+                false
+            }
+            else -> true
+        }
+    }
+    val sheet = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+        confirmValueChange = remember { { target -> confirmSheetChange(target) } },
+    )
     val dismissSheet = rememberTravelSheetDismiss(sheet, close)
     val targetDay = if (manual) draft?.dayNumber ?: day else day
 
-    ModalBottomSheet(scrimColor = TravelSheetScrim,
+    ModalBottomSheet(
+        scrimColor = TravelSheetScrim,
         containerColor = colors.backgroundSecondary,
         contentColor = Neutral100,
         onDismissRequest = { if (!sheet.isVisible) close() },
         sheetState = sheet,
         shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp),
-        dragHandle = {
-            Box(Modifier.padding(top = 8.dp, bottom = 8.dp).size(width = 36.dp, height = 4.dp)
-                .background(colors.borderStrong, CircleShape))
-        },
+        contentWindowInsets = { WindowInsets(0) },
+        dragHandle = null,
     ) {
         val sheetFocus = LocalFocusManager.current
         val sheetKeyboard = LocalSoftwareKeyboardController.current
-        Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f).dismissKeyboardOnOutsideTouch()) {
+        val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+        DisposableEffect(keyboardVisible, sheetFocus, sheetKeyboard) {
+            dismissSheetKeyboard = if (keyboardVisible) {
+                {
+                    sheetFocus.clearFocus(force = true)
+                    sheetKeyboard?.hide()
+                }
+            } else null
+            onDispose { dismissSheetKeyboard = null }
+        }
+        val closeLabel = stringResource(Res.string.travel_search_close)
+        Column(
+            Modifier.fillMaxWidth()
+                // Set the sheet height before applying the insets that change during a drag.
+                .fillMaxHeight(0.92f)
+                .windowInsetsPadding(BottomSheetDefaults.windowInsets)
+                .dismissKeyboardOnOutsideTouch(),
+        ) {
+            Box(
+                modifier = Modifier.align(Alignment.CenterHorizontally)
+                    .size(48.dp)
+                    .semantics {
+                        role = Role.Button
+                        contentDescription = closeLabel
+                    }
+                    .noRippleClickable(
+                        enabled = canDismiss,
+                        interactionSource = remember { MutableInteractionSource() },
+                        onClick = dismissSheet,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                TravelSheetHandle()
+            }
             Row(
                 Modifier.fillMaxWidth().padding(start = 20.dp, end = 4.dp, top = 0.dp, bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -183,11 +226,11 @@ internal fun TravelPlaceSearchSheet(
                     .background(colors.surfaceCard, CircleShape).border(1.dp, colors.borderSubtle, CircleShape).padding(2.dp),
             ) {
                 TravelChoiceChip(stringResource(Res.string.travel_google_search_tab), !manual, canEdit, {
-                    focus.clearFocus()
+                    sheetFocus.clearFocus()
                     manual = false
                 }, Modifier.weight(1f), segmented = true)
                 TravelChoiceChip(stringResource(Res.string.travel_manual_add), manual, canEdit, {
-                    focus.clearFocus()
+                    sheetFocus.clearFocus()
                     onManualAdd()
                     manual = true
                 }, Modifier.weight(1f), segmented = true)

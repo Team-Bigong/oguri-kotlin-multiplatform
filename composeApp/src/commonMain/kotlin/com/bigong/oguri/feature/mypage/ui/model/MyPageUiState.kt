@@ -7,7 +7,7 @@ data class MyPageUiState(
     val isError: Boolean = false,
     val isGuestMode: Boolean = false,
     val myPageInfo: MyPageInfo? = null,
-    val isEditLeaveDaysBottomSheetVisible: Boolean = false,
+    val profileEditor: MyPageProfileEditorState? = null,
     val pendingDeleteScheduleId: Long? = null,
     val pendingDeletePlaceId: Long? = null,
     val isLogoutDialogVisible: Boolean = false,

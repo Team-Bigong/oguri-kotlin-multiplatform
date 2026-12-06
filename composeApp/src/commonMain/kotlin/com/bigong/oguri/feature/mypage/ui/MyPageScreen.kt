@@ -29,9 +29,9 @@ import com.bigong.oguri.core.ui.component.NetworkErrorRetryContent
 import com.bigong.oguri.core.util.extension.calculateFloatingBottomNavigationAdditionalBottomPadding
 import com.bigong.oguri.feature.mypage.ui.component.MyPageGuestProfileSection
 import com.bigong.oguri.feature.mypage.ui.component.MyPageGuestSection
-import com.bigong.oguri.feature.mypage.ui.component.MyPageLeaveDaysBottomSheet
 import com.bigong.oguri.feature.mypage.ui.component.MyPageMenuItem
 import com.bigong.oguri.feature.mypage.ui.component.MyPageMenuSection
+import com.bigong.oguri.feature.mypage.ui.component.MyPageProfileBottomSheet
 import com.bigong.oguri.feature.mypage.ui.component.MyPageProfileSection
 import com.bigong.oguri.feature.mypage.ui.component.MyPageSavedPlaceSection
 import com.bigong.oguri.feature.mypage.ui.component.MyPageSelectedPeriodSection
@@ -64,9 +64,12 @@ fun MyPageScreen(
     myPageUiState: MyPageUiState,
     scrollToTopTrigger: Int,
     onRetryClick: () -> Unit,
-    onEditLeaveDaysClick: () -> Unit,
-    onDismissLeaveDaysBottomSheet: () -> Unit,
-    onSubmitLeaveDays: (Int, Int) -> Unit,
+    onEditProfileClick: () -> Unit,
+    onDismissProfileEditor: () -> Unit,
+    onNicknameChange: (String) -> Unit,
+    onRemainingLeaveDaysChange: (String) -> Unit,
+    onPreferredLeaveDaysChange: (String) -> Unit,
+    onSaveProfile: () -> Unit,
     onDeleteScheduleClick: (Long) -> Unit,
     onSelectedPeriodClick: (String, String) -> Unit,
     onDismissDeleteScheduleDialog: () -> Unit,
@@ -216,7 +219,7 @@ fun MyPageScreen(
                         nickname = myPageInfo.nickname,
                         remainingLeaveDays = myPageInfo.remainingLeaveDays,
                         preferredLeaveDays = myPageInfo.preferredLeaveDays,
-                        onEditLeaveDaysClick = onEditLeaveDaysClick,
+                        onEditProfileClick = onEditProfileClick,
                         modifier = Modifier.padding(horizontal = 20.dp),
                     )
                 }
@@ -265,12 +268,14 @@ fun MyPageScreen(
         BottomTabBanner(AdMobBannerPlacement.MYPAGE_BOTTOM)
     }
 
-    if (myPageUiState.isEditLeaveDaysBottomSheetVisible) {
-        MyPageLeaveDaysBottomSheet(
-            currentRemainingLeaveDays = myPageInfo.remainingLeaveDays,
-            currentPreferredLeaveDays = myPageInfo.preferredLeaveDays,
-            onDismissRequest = onDismissLeaveDaysBottomSheet,
-            onSubmit = onSubmitLeaveDays,
+    myPageUiState.profileEditor?.let { editor ->
+        MyPageProfileBottomSheet(
+            editor = editor,
+            onNicknameChange = onNicknameChange,
+            onRemainingLeaveDaysChange = onRemainingLeaveDaysChange,
+            onPreferredLeaveDaysChange = onPreferredLeaveDaysChange,
+            onDismissRequest = onDismissProfileEditor,
+            onSubmit = onSaveProfile,
         )
     }
 

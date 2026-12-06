@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.Icon
 import org.jetbrains.compose.resources.painterResource
 import oguri.composeapp.generated.resources.ic_travel_close
@@ -166,14 +167,17 @@ internal fun TravelVisitEditor(
             if (!comparing && placeId != null) {
                 val shape = RoundedCornerShape(8.dp)
                 TravelDirectionsButton(
-                    placeId, draft.placeTitle,
+                    placeId, draft.placeTitle ?: draft.name,
                     compact = true,
                     enabled = !isSaving && !canRetrySave,
                     onOpened = onDirectionsOpened,
-                ) { directions ->
+                ) { clickModifier, directions ->
                     Row(
-                        Modifier.fillMaxWidth().background(Mint5, shape)
-                            .border(1.dp, Mint50, shape).padding(14.dp),
+                        Modifier.fillMaxWidth().clip(shape)
+                            .background(Mint5, shape)
+                            .border(1.dp, Mint50, shape)
+                            .then(clickModifier)
+                            .padding(14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
