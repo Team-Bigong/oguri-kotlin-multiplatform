@@ -23,3 +23,17 @@ data class UpdateTravelExpenseRequest(val requestId: UUID, val expectedRevision:
 data class DeleteTravelExpenseRequest(val requestId: UUID, val expectedRevision: Long)
 
 data class RestoreTravelExpenseRequest(val requestId: UUID, val deleteRequestId: UUID)
+
+data class SetTravelBudgetRequest(val requestId: UUID, val expectedRevision: Long, val amountKrw: Long)
+
+data class RemoveTravelBudgetRequest(val requestId: UUID, val expectedRevision: Long)
+
+data class CompleteTravelSettlementRequest(
+    val requestId: UUID,
+    val expectedRevision: Long,
+    val payerId: String,
+    val recipientId: String,
+    val amountKrw: Long,
+)
+
+data class CancelTravelSettlementRequest(val requestId: UUID, val expectedRevision: Long)
