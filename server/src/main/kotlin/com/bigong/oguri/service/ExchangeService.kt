@@ -2,16 +2,16 @@ package com.bigong.oguri.service
 
 import com.bigong.oguri.domain.TravelLedgerCurrency
 import com.bigong.oguri.domain.TravelLedgerRate
+import com.bigong.oguri.dto.response.ExchangeRateResponse
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties
 import com.fasterxml.jackson.annotation.JsonProperty
-import com.bigong.oguri.dto.response.ExchangeRateResponse
-import org.slf4j.LoggerFactory
-import org.springframework.stereotype.Service
-import org.springframework.web.client.RestTemplate
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
+import org.slf4j.LoggerFactory
+import org.springframework.stereotype.Service
+import org.springframework.web.client.RestTemplate
 
 /**
  * 전 세계 160개 이상의 통화를 지원하는 ExchangeRate-API (Open)를 연동하는 서비스.
@@ -99,5 +99,5 @@ class ExchangeService(
 @JsonIgnoreProperties(ignoreUnknown = true)
 internal data class ExchangeProviderResponse(
     val rates: Map<String, BigDecimal> = emptyMap(),
-    @JsonProperty("time_last_update_unix") val updatedAt: Long? = null,
+    @param:JsonProperty("time_last_update_unix") val updatedAt: Long? = null,
 )

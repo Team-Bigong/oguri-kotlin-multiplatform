@@ -1,10 +1,12 @@
 package com.bigong.oguri.repository
 
+import com.bigong.oguri.domain.CompletedTravelLedgerTransfer
 import com.bigong.oguri.domain.TravelExpenseCategory
 import com.bigong.oguri.domain.TravelExpenseDetails
 import com.bigong.oguri.domain.TravelLedgerCurrency
 import com.bigong.oguri.domain.TravelLedgerExpense
 import com.bigong.oguri.domain.TravelLedgerRate
+import com.bigong.oguri.domain.TravelLedgerTransfer
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.jdbc.support.SqlArrayValue
 import org.springframework.scheduling.annotation.Scheduled
@@ -28,6 +30,59 @@ class TravelLedgerRepository(private val jdbc: JdbcClient) {
             RETURNING revision
             """.trimIndent(),
         ).param("plan", planId).query(Long::class.javaObjectType).single()
+
+    fun budget(planId: UUID): Long? =
+        jdbc.sql("SELECT budget_krw FROM travel_ledgers WHERE travel_plan_id = :plan AND budget_krw IS NOT NULL")
+            .param("plan", planId)
+            .query(Long::class.javaObjectType).optional().orElse(null)
+
+    fun setBudget(planId: UUID, amountKrw: Long?) {
+        jdbc.sql("UPDATE travel_ledgers SET budget_krw = :amount WHERE travel_plan_id = :plan")
+            .param("plan", planId).param("amount", amountKrw).update()
+    }
+
+    fun expenseTotals(planId: UUID): TravelLedgerExpenseTotals =
+        jdbc.sql(
+            """
+            SELECT coalesce(sum(amount_krw), 0) AS total,
+                   coalesce(sum(amount_krw) FILTER (WHERE included_in_budget), 0) AS budget
+            FROM travel_ledger_expenses WHERE travel_plan_id = :plan AND deleted_at IS NULL
+            """.trimIndent(),
+        ).param("plan", planId).query { row, _ -> TravelLedgerExpenseTotals(row.getLong("total"), row.getLong("budget")) }.single()
+
+    fun completedTransfers(planId: UUID): List<CompletedTravelLedgerTransfer> =
+        jdbc.sql(
+            """
+            SELECT id, payer_id, recipient_id, amount_krw, completed_at
+            FROM travel_ledger_settlements WHERE travel_plan_id = :plan AND cancelled_at IS NULL
+            ORDER BY completed_at DESC, id
+            """.trimIndent(),
+        ).param("plan", planId).query { row, _ ->
+            CompletedTravelLedgerTransfer(
+                row.getObject("id", UUID::class.java),
+                TravelLedgerTransfer(row.getString("payer_id"), row.getString("recipient_id"), row.getLong("amount_krw")),
+                row.getObject("completed_at", OffsetDateTime::class.java),
+            )
+        }.list()
+
+    fun completeTransfer(planId: UUID, id: UUID, transfer: TravelLedgerTransfer) {
+        jdbc.sql(
+            """
+            INSERT INTO travel_ledger_settlements (id, travel_plan_id, payer_id, recipient_id, amount_krw)
+            VALUES (:id, :plan, :payer, :recipient, :amount)
+            """.trimIndent(),
+        ).param("id", id).param("plan", planId).param("payer", transfer.payerId)
+            .param("recipient", transfer.recipientId).param("amount", transfer.amountKrw).update()
+    }
+
+    fun cancelTransfer(planId: UUID, id: UUID) {
+        jdbc.sql(
+            """
+            UPDATE travel_ledger_settlements SET cancelled_at = statement_timestamp()
+            WHERE travel_plan_id = :plan AND id = :id AND cancelled_at IS NULL
+            """.trimIndent(),
+        ).param("plan", planId).param("id", id).update()
+    }
 
     fun expenses(planId: UUID): List<TravelLedgerExpense> =
         jdbc.sql(
@@ -100,21 +155,30 @@ class TravelLedgerRepository(private val jdbc: JdbcClient) {
     fun command(planId: UUID, memberId: String, requestId: UUID): TravelLedgerCommandRow? =
         jdbc.sql(
             """
-            SELECT fingerprint, affected_id FROM travel_ledger_commands
+            SELECT fingerprint, affected_id, budget_exceeded FROM travel_ledger_commands
             WHERE travel_plan_id = :plan AND member_id = :member AND request_id = :request
             """.trimIndent(),
         ).param("plan", planId).param("member", memberId).param("request", requestId)
-            .query { row, _ -> TravelLedgerCommandRow(row.getString("fingerprint"), row.getObject("affected_id", UUID::class.java)) }
+            .query { row, _ -> TravelLedgerCommandRow(
+                row.getString("fingerprint"), row.getObject("affected_id", UUID::class.java), row.getBoolean("budget_exceeded"),
+            ) }
             .optional().orElse(null)
 
-    fun recordCommand(planId: UUID, memberId: String, requestId: UUID, fingerprint: String, affectedId: UUID?) {
+    fun recordCommand(
+        planId: UUID,
+        memberId: String,
+        requestId: UUID,
+        fingerprint: String,
+        affectedId: UUID?,
+        budgetExceeded: Boolean,
+    ) {
         jdbc.sql(
             """
-            INSERT INTO travel_ledger_commands (travel_plan_id, member_id, request_id, fingerprint, affected_id)
-            VALUES (:plan, :member, :request, :fingerprint, :affected)
+            INSERT INTO travel_ledger_commands (travel_plan_id, member_id, request_id, fingerprint, affected_id, budget_exceeded)
+            VALUES (:plan, :member, :request, :fingerprint, :affected, :budgetExceeded)
             """.trimIndent(),
         ).param("plan", planId).param("member", memberId).param("request", requestId)
-            .param("fingerprint", fingerprint).param("affected", affectedId).update()
+            .param("fingerprint", fingerprint).param("affected", affectedId).param("budgetExceeded", budgetExceeded).update()
     }
 
     private fun expenseFrom(row: ResultSet): TravelLedgerExpense {
@@ -149,4 +213,6 @@ class TravelLedgerRepository(private val jdbc: JdbcClient) {
     }
 }
 
-data class TravelLedgerCommandRow(val fingerprint: String, val affectedId: UUID?)
+data class TravelLedgerCommandRow(val fingerprint: String, val affectedId: UUID?, val budgetExceeded: Boolean)
+
+data class TravelLedgerExpenseTotals(val totalKrw: Long, val includedInBudgetKrw: Long)

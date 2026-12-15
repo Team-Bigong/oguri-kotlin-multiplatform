@@ -4,16 +4,22 @@ import com.bigong.oguri.config.RequiresTravelOperation
 import com.bigong.oguri.config.TravelOperation
 import com.bigong.oguri.config.resolveMemberId
 import com.bigong.oguri.domain.TravelPlanConflict
+import com.bigong.oguri.dto.request.CancelTravelSettlementRequest
+import com.bigong.oguri.dto.request.CompleteTravelSettlementRequest
 import com.bigong.oguri.dto.request.CreateTravelExpenseRequest
 import com.bigong.oguri.dto.request.DeleteTravelExpenseRequest
+import com.bigong.oguri.dto.request.RemoveTravelBudgetRequest
 import com.bigong.oguri.dto.request.RestoreTravelExpenseRequest
+import com.bigong.oguri.dto.request.SetTravelBudgetRequest
 import com.bigong.oguri.dto.request.UpdateTravelExpenseRequest
 import com.bigong.oguri.dto.response.TravelLedgerErrorResponse
+import com.bigong.oguri.dto.response.TravelLedgerLeavePreviewResponse
 import com.bigong.oguri.dto.response.TravelLedgerMutationResponse
 import com.bigong.oguri.dto.response.TravelLedgerRateResponse
 import com.bigong.oguri.dto.response.TravelLedgerResponse
 import com.bigong.oguri.service.TravelLedgerService
 import jakarta.servlet.http.HttpServletRequest
+import java.util.UUID
 import org.springframework.http.CacheControl
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
@@ -28,7 +34,6 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.server.ResponseStatusException
 import org.springframework.web.servlet.HandlerMapping
-import java.util.UUID
 
 @RestController
 @RequestMapping("/api/v1/trips/{tripId}/ledger")
@@ -78,6 +83,45 @@ class TravelLedgerController(private val ledger: TravelLedgerService) {
         @PathVariable expenseId: UUID,
         @RequestBody body: RestoreTravelExpenseRequest,
     ): ResponseEntity<TravelLedgerMutationResponse> = noStore(ledger.restoreExpense(request.resolveMemberId(), tripId, expenseId, body))
+
+    @PutMapping("/budget")
+    @RequiresTravelOperation(TravelOperation.WRITE)
+    fun setBudget(
+        request: HttpServletRequest,
+        @PathVariable tripId: UUID,
+        @RequestBody body: SetTravelBudgetRequest,
+    ): ResponseEntity<TravelLedgerMutationResponse> = noStore(ledger.setBudget(request.resolveMemberId(), tripId, body))
+
+    @PostMapping("/budget/remove")
+    @RequiresTravelOperation(TravelOperation.WRITE)
+    fun removeBudget(
+        request: HttpServletRequest,
+        @PathVariable tripId: UUID,
+        @RequestBody body: RemoveTravelBudgetRequest,
+    ): ResponseEntity<TravelLedgerMutationResponse> = noStore(ledger.removeBudget(request.resolveMemberId(), tripId, body))
+
+    @PostMapping("/settlements")
+    @RequiresTravelOperation(TravelOperation.WRITE)
+    fun completeSettlement(
+        request: HttpServletRequest,
+        @PathVariable tripId: UUID,
+        @RequestBody body: CompleteTravelSettlementRequest,
+    ): ResponseEntity<TravelLedgerMutationResponse> = noStore(ledger.completeTransfer(request.resolveMemberId(), tripId, body))
+
+    @PostMapping("/settlements/{settlementId}/cancel")
+    @RequiresTravelOperation(TravelOperation.WRITE)
+    fun cancelSettlement(
+        request: HttpServletRequest,
+        @PathVariable tripId: UUID,
+        @PathVariable settlementId: UUID,
+        @RequestBody body: CancelTravelSettlementRequest,
+    ): ResponseEntity<TravelLedgerMutationResponse> = noStore(ledger.cancelTransfer(request.resolveMemberId(), tripId, settlementId, body))
+
+    @GetMapping("/leave-preview")
+    fun leavePreview(
+        request: HttpServletRequest,
+        @PathVariable tripId: UUID,
+    ): ResponseEntity<TravelLedgerLeavePreviewResponse> = noStore(ledger.leavePreview(request.resolveMemberId(), tripId))
 
     @ExceptionHandler(TravelPlanConflict::class)
     fun conflict(request: HttpServletRequest, exception: TravelPlanConflict): ResponseEntity<TravelLedgerErrorResponse> {
