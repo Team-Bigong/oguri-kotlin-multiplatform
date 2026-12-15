@@ -104,7 +104,8 @@ internal class TravelLedgerViewModel(
     }
 
     private fun newDraft(ledger: TravelLedger, selectedDay: TravelLedgerDay?): ExpenseDraft {
-        val today = Clock.System.now().toLocalDateTime(TimeZone.of(ledger.timeZone)).date
+        val timeZone = runCatching { TimeZone.of(ledger.timeZone) }.getOrDefault(TimeZone.UTC)
+        val today = Clock.System.now().toLocalDateTime(timeZone).date
         val dates = ledger.dates
         val date = when (selectedDay?.kind) {
             TravelLedgerDayKind.BEFORE_TRIP -> null
@@ -227,9 +228,7 @@ internal class TravelLedgerViewModel(
 
     suspend fun leavePreview(planId: String): TravelLedgerLeavePreview = repository.leavePreview(planId)
 
-    fun forget(planId: String) {
-        viewModelScope.launch { repository.forget(planId) }
-    }
+    suspend fun forget(planId: String) = repository.forget(planId)
 
     fun retryPending(planId: String) {
         val current = state.value
