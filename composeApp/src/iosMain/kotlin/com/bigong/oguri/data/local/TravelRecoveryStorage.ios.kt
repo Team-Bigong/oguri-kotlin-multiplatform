@@ -15,7 +15,7 @@ import platform.Foundation.stringWithContentsOfURL
 import platform.Foundation.writeToURL
 
 @OptIn(ExperimentalForeignApi::class)
-private object IosTravelRecoveryStorage : TravelRecoveryStorage {
+private class IosTravelRecoveryStorage(private val fileName: String) : TravelRecoveryStorage {
     private val lock = NSLock()
 
     override fun <Result> access(block: (String?, (String?) -> Unit) -> Result): Result {
@@ -23,7 +23,7 @@ private object IosTravelRecoveryStorage : TravelRecoveryStorage {
         try {
             val manager = NSFileManager.defaultManager
             val directory = manager.URLsForDirectory(NSCachesDirectory, NSUserDomainMask).first() as NSURL
-            val file = requireNotNull(directory.URLByAppendingPathComponent("oguri-travel-recovery"))
+            val file = requireNotNull(directory.URLByAppendingPathComponent(fileName))
             val stored = NSString.stringWithContentsOfURL(file, NSUTF8StringEncoding, null)
             return block(stored) { value ->
                 if (value == null) {
@@ -40,4 +40,11 @@ private object IosTravelRecoveryStorage : TravelRecoveryStorage {
     }
 }
 
-actual fun travelRecoveryStorage(): TravelRecoveryStorage = IosTravelRecoveryStorage
+private val planRecoveryStorage = IosTravelRecoveryStorage("oguri-travel-recovery")
+private val ledgerRecoveryStorage = IosTravelRecoveryStorage("oguri-travel-ledger-recovery")
+
+internal actual fun travelRecoveryStorage(file: TravelRecoveryFile): TravelRecoveryStorage =
+    when (file) {
+        TravelRecoveryFile.PLAN -> planRecoveryStorage
+        TravelRecoveryFile.LEDGER -> ledgerRecoveryStorage
+    }

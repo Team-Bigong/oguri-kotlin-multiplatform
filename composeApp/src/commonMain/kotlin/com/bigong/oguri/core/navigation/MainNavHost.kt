@@ -70,7 +70,7 @@ import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalUuidApi::class)
 @Composable
-fun MainNavHost(
+internal fun MainNavHost(
     appGraph: AppGraph,
     homeViewModelProvider: () -> HomeViewModel,
     calendarViewModelProvider: () -> CalendarViewModel,
