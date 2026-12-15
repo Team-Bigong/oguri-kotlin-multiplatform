@@ -1,11 +1,17 @@
 package com.bigong.oguri.service
 
+import com.bigong.oguri.domain.TravelLedgerCurrency
+import com.bigong.oguri.domain.TravelLedgerRate
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties
+import com.fasterxml.jackson.annotation.JsonProperty
 import com.bigong.oguri.dto.response.ExchangeRateResponse
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import org.springframework.web.client.RestTemplate
+import java.math.BigDecimal
 import java.time.Instant
 import java.time.ZoneId
+import java.time.ZoneOffset
 
 /**
  * 전 세계 160개 이상의 통화를 지원하는 ExchangeRate-API (Open)를 연동하는 서비스.
@@ -29,14 +35,13 @@ class ExchangeService(
         val result = fetchLatestRate(standardCode) ?: return null
 
         return try {
-            val rates = result["rates"] as? Map<*, *>
-            val rawKrwRate = (rates?.get("KRW") as? Number)?.toDouble() ?: return null
+            val rawKrwRate = result.rates["KRW"]?.toDouble() ?: return null
             
             // 통화별 적절한 단위(Unit) 결정 (예: JPY는 100, VND는 1000 등)
             val (unit, krwAmount) = calculateSmartUnit(standardCode, rawKrwRate)
             
             // API 응답의 타임스탬프를 LocalDate로 변환
-            val timestamp = (result["time_last_update_unix"] as? Number)?.toLong() ?: Instant.now().epochSecond
+            val timestamp = result.updatedAt ?: Instant.now().epochSecond
             val updateDate = Instant.ofEpochSecond(timestamp)
                 .atZone(ZoneId.systemDefault())
                 .toLocalDate()
@@ -51,6 +56,14 @@ class ExchangeService(
             logger.error("Failed to parse ExchangeRate-API response for {}", standardCode, e)
             null
         }
+    }
+
+    fun getLedgerRate(currency: TravelLedgerCurrency): TravelLedgerRate? {
+        if (currency.code == "KRW") return TravelLedgerRate(currency, BigDecimal.ONE, null)
+        val result = fetchLatestRate(currency.code) ?: return null
+        val rate = result.rates["KRW"]?.takeIf { it.signum() > 0 } ?: return null
+        val timestamp = result.updatedAt?.takeIf { it > 0 } ?: return null
+        return TravelLedgerRate(currency, rate, Instant.ofEpochSecond(timestamp).atOffset(ZoneOffset.UTC))
     }
 
     /**
@@ -71,15 +84,20 @@ class ExchangeService(
      * ExchangeRate-API 호출 (무인증 오픈 엔드포인트)
      * GET https://open.er-api.com/v6/latest/USD
      */
-    private fun fetchLatestRate(baseCurrency: String): Map<String, Any>? {
+    private fun fetchLatestRate(baseCurrency: String): ExchangeProviderResponse? {
         val url = "https://open.er-api.com/v6/latest/$baseCurrency"
         
         return try {
-            @Suppress("UNCHECKED_CAST")
-            authRestTemplate.getForObject(url, Map::class.java) as? Map<String, Any>
+            authRestTemplate.getForObject(url, ExchangeProviderResponse::class.java)
         } catch (e: Exception) {
             logger.error("Failed to fetch rate from ExchangeRate-API for base: {}", baseCurrency, e)
             null
         }
     }
 }
+
+@JsonIgnoreProperties(ignoreUnknown = true)
+internal data class ExchangeProviderResponse(
+    val rates: Map<String, BigDecimal> = emptyMap(),
+    @JsonProperty("time_last_update_unix") val updatedAt: Long? = null,
+)
