@@ -62,6 +62,9 @@ sealed interface RouteModel {
     ) : RouteModel
 
     @Serializable
+    data class TravelLedger(val planId: String) : RouteModel
+
+    @Serializable
     data object TravelInvite : RouteModel
 
     @Serializable
