@@ -54,9 +54,9 @@ internal fun TravelExpenseSheet(
     var deleteConfirmation by remember { mutableStateOf(false) }
     val close = {
         when {
-            state.pending != null -> actions.closeEditor(false)
+            state.pending != null -> actions.closeEditor()
             editor.dirty -> discardConfirmation = true
-            else -> actions.closeEditor(true)
+            else -> actions.closeEditor()
         }
     }
     LedgerSheet(
@@ -98,7 +98,6 @@ internal fun TravelExpenseSheet(
                             else -> actions.saveExpense(false)
                         }
                     }.takeUnless { state.saving },
-                    secondaryAction = { TravelTextButton(onClick = { actions.closeEditor(false) }) { Text(stringResource(Res.string.ledger_later)) } },
                 )
             }
             ExpenseAmountField(editor, !frozen, { amount -> actions.updateDraft { it.copy(amount = amount) } }, { picker = ExpensePicker.CURRENCY }, actions.retryRate)
@@ -206,7 +205,7 @@ internal fun TravelExpenseSheet(
             confirmButtonText = stringResource(Res.string.travel_keep_writing),
             cancelButtonText = stringResource(Res.string.travel_search_close),
             onDismissRequest = keep, onConfirmClick = keep,
-            onCancelClick = { discardConfirmation = false; actions.closeEditor(true) },
+            onCancelClick = { discardConfirmation = false; actions.closeEditor() },
             primaryFirst = true,
         )
     }

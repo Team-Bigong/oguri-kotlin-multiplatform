@@ -47,8 +47,6 @@
     <string name="ledger_save">Save</string>
     <string name="ledger_saving">Saving…</string>
     <string name="ledger_keep_input">Your changes are still here.</string>
-    <string name="ledger_later">Later</string>
-    <string name="ledger_resume_draft">Continue editing expense</string>
     <string name="ledger_pending">Check the result of your last request.</string>
     <string name="ledger_conflict">Another member edited this expense.</string>
     <string name="ledger_latest_expense">Saved amount %1$s</string>

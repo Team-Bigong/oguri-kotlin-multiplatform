@@ -47,8 +47,6 @@
     <string name="ledger_save">저장</string>
     <string name="ledger_saving">저장 중…</string>
     <string name="ledger_keep_input">입력한 내용은 남아 있어요</string>
-    <string name="ledger_later">나중에 하기</string>
-    <string name="ledger_resume_draft">지출 이어서 작성</string>
     <string name="ledger_pending">마지막 요청의 결과를 확인해 주세요</string>
     <string name="ledger_conflict">다른 멤버가 이 지출을 수정했어요</string>
     <string name="ledger_latest_expense">저장된 금액 %1$s</string>

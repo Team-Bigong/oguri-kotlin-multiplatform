@@ -19,7 +19,6 @@ internal data class TravelLedgerUiState(
     val offline: Boolean = false,
     val saving: Boolean = false,
     val editor: ExpenseEditor? = null,
-    val editorVisible: Boolean = false,
     val pending: TravelLedgerCommand? = null,
     val undo: List<ExpenseUndo> = emptyList(),
     val itinerary: LedgerItinerary = LedgerItinerary(),

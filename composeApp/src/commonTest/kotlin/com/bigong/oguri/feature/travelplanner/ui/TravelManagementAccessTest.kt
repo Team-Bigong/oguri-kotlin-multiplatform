@@ -54,6 +54,33 @@ class TravelManagementAccessTest {
     }
 
     @Test
+    fun closingLedgerEditorClearsDraftAndKeepsUnconfirmedWriteForRetry() = runTest {
+        val repository = ManagementLedger()
+        val viewModel = TravelLedgerViewModel(repository, ManagementPlans(), UnusedLedgerPlaces())
+        viewModel.refresh("plan")
+        viewModel.openExpense("plan", null, null)
+        viewModel.updateDraft { it.copy(description = "Discard this") }
+        viewModel.closeExpense()
+        assertNull(viewModel.state.value.editor)
+        viewModel.openExpense("plan", null, null)
+        assertEquals("", viewModel.state.value.editor?.draft?.description)
+        viewModel.closeExpense()
+
+        viewModel.openExpense("plan", repository.initial.expenses.single(), null)
+        viewModel.updateDraft { it.copy(description = "Submitted") }
+        repository.failure = TravelLedgerException(TravelLedgerFailure.CONNECTION)
+        viewModel.saveExpense("plan")
+        advanceUntilIdle()
+        val submitted = repository.commands.single()
+        viewModel.closeExpense()
+        assertNull(viewModel.state.value.editor)
+        assertEquals(submitted, viewModel.state.value.pending)
+        viewModel.retryPending("plan")
+        advanceUntilIdle()
+        assertEquals(listOf(submitted, submitted), repository.commands)
+    }
+
+    @Test
     fun ledgerAccessRevocationDiscardsARefreshAlreadyInFlight() = runTest {
         val repository = ManagementLedger()
         val viewModel = TravelLedgerViewModel(repository, ManagementPlans(), UnusedLedgerPlaces())

@@ -47,8 +47,6 @@
     <string name="ledger_save">保存</string>
     <string name="ledger_saving">保存中…</string>
     <string name="ledger_keep_input">入力内容は残っています</string>
-    <string name="ledger_later">あとで</string>
-    <string name="ledger_resume_draft">支出の編集を再開</string>
     <string name="ledger_pending">最後のリクエスト結果を確認してください</string>
     <string name="ledger_conflict">別のメンバーがこの支出を編集しました</string>
     <string name="ledger_latest_expense">保存された金額 %1$s</string>

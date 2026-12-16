@@ -36,7 +36,7 @@ import org.jetbrains.compose.resources.stringResource
 internal class LedgerActions(
     val retryLoad: () -> Unit,
     val openEditor: (TravelExpense?, TravelLedgerDay?) -> Unit,
-    val closeEditor: (Boolean) -> Unit,
+    val closeEditor: () -> Unit,
     val updateDraft: ((ExpenseDraft) -> ExpenseDraft) -> Unit,
     val loadItinerary: () -> Unit,
     val selectVisit: (TravelVisit, String) -> Unit,
@@ -63,7 +63,7 @@ internal fun TravelLedgerScreen(state: TravelLedgerUiState, actions: LedgerActio
     var selected by remember { mutableStateOf<TravelLedgerDay?>(null) }
     var budgetVisible by rememberSaveable { mutableStateOf(false) }
     val back = { if (page == LedgerPage.LEDGER.name) onBack() else page = LedgerPage.LEDGER.name }
-    PlatformBackHandler(enabled = page != LedgerPage.LEDGER.name && !state.editorVisible && !budgetVisible, onBack = back)
+    PlatformBackHandler(enabled = page != LedgerPage.LEDGER.name && state.editor == null && !budgetVisible, onBack = back)
     val currentPage = LedgerPage.valueOf(page)
     val title = when (currentPage) {
         LedgerPage.LEDGER -> Res.string.ledger_title
@@ -92,7 +92,7 @@ internal fun TravelLedgerScreen(state: TravelLedgerUiState, actions: LedgerActio
                         TravelTextButton(onClick = actions.retryLoad, enabled = !state.loading) { Text(stringResource(Res.string.travel_retry)) }
                     }
                 }
-                if (state.pending != null && !state.editorVisible && !budgetVisible && !state.saving) {
+                if (state.pending != null && state.editor == null && !budgetVisible && !state.saving) {
                     TravelIssueCard(
                         stringResource(Res.string.ledger_pending), Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
                         onRetry = actions.retryPending.takeUnless { state.offline },
@@ -109,7 +109,7 @@ internal fun TravelLedgerScreen(state: TravelLedgerUiState, actions: LedgerActio
             }
         }
     }
-    if (ledger != null && state.editorVisible) TravelExpenseSheet(ledger, state, actions)
+    if (ledger != null && state.editor != null) TravelExpenseSheet(ledger, state, actions)
     if (ledger != null && budgetVisible) LedgerBudgetSheet(ledger, state, actions) { budgetVisible = false }
 }
 
@@ -224,9 +224,13 @@ private fun ColumnScope.LedgerExpensesPage(
         }
     }
     TravelBottomAction(enabled = state.canWrite, onClick = { actions.openEditor(null, selected) }) {
-        Icon(painterResource(Res.drawable.ic_travel_plus), null, Modifier.size(20.dp))
-        Spacer(Modifier.width(6.dp))
-        Text(stringResource(if (state.editor == null) Res.string.ledger_add else Res.string.ledger_resume_draft))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(painterResource(Res.drawable.ic_travel_plus), null, Modifier.size(20.dp))
+            Text(stringResource(Res.string.ledger_add))
+        }
     }
 }
 

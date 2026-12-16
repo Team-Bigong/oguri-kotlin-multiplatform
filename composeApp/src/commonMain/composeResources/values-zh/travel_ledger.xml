@@ -47,8 +47,6 @@
     <string name="ledger_save">保存</string>
     <string name="ledger_saving">保存中…</string>
     <string name="ledger_keep_input">输入的内容已保留</string>
-    <string name="ledger_later">稍后处理</string>
-    <string name="ledger_resume_draft">继续编辑支出</string>
     <string name="ledger_pending">请确认上一次请求的结果</string>
     <string name="ledger_conflict">另一位成员修改了这笔支出</string>
     <string name="ledger_latest_expense">已保存金额 %1$s</string>

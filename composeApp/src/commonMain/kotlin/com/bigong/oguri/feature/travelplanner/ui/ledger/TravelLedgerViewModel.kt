@@ -94,11 +94,7 @@ internal class TravelLedgerViewModel(
     fun openExpense(planId: String, expense: TravelExpense?, selectedDay: TravelLedgerDay?) {
         val current = state.value
         val ledger = current.ledger ?: return
-        if (!current.canWrite) return
-        if (expense == null && current.editor != null) {
-            mutableState.update { it.copy(editorVisible = true) }
-            return
-        }
+        if (!current.canWrite || current.editor != null) return
         val draft = expense?.let(ExpenseDraft::from) ?: newDraft(ledger, selectedDay)
         installEditor(planId, draft, expense)
     }
@@ -120,7 +116,7 @@ internal class TravelLedgerViewModel(
         rateJob?.cancel()
         val rate = expense?.rate ?: WON_LEDGER_RATE.takeIf { draft.currency == it.currencyCode }
         mutableState.update {
-            it.copy(editor = ExpenseEditor(draft, draft, expense, rate), editorVisible = true, itinerary = LedgerItinerary())
+            it.copy(editor = ExpenseEditor(draft, draft, expense, rate), itinerary = LedgerItinerary())
         }
         if (rate == null) refreshRate(planId)
     }
@@ -156,13 +152,11 @@ internal class TravelLedgerViewModel(
         }
     }
 
-    fun closeExpense(discard: Boolean) {
+    fun closeExpense() {
         if (state.value.saving) return
-        if (discard && state.value.pending == null) rateJob?.cancel()
+        rateJob?.cancel()
         itineraryJob?.cancel()
-        mutableState.update {
-            it.copy(editorVisible = false, editor = it.editor.takeUnless { _ -> discard && it.pending == null }, itinerary = LedgerItinerary())
-        }
+        mutableState.update { it.copy(editor = null, itinerary = LedgerItinerary()) }
     }
 
     fun loadItinerary(planId: String, language: String) {
@@ -273,7 +267,6 @@ internal class TravelLedgerViewModel(
                 offline = false,
                 failure = null,
                 editor = current.editor.takeUnless { editedExpense || deletedEditor },
-                editorVisible = current.editorVisible && !editedExpense && !deletedEditor,
                 undo = current.undo.filterNot { it.expense.id == result.affectedId } + listOfNotNull(undo),
             )
         }
@@ -307,8 +300,11 @@ internal class TravelLedgerViewModel(
         val editConflict = (change as? TravelLedgerChange.Edit)?.let { edit ->
             exception.latest?.expenses?.firstOrNull { it.id == edit.id }
         }.takeIf { exception.failure == TravelLedgerFailure.CONFLICT }
-        val editorAction = change is TravelLedgerChange.Add || change is TravelLedgerChange.Edit ||
-            (change is TravelLedgerChange.Delete && state.value.editor?.base?.id == change.id)
+        val editor = state.value.editor
+        val editorAction = editor != null && (
+            change is TravelLedgerChange.Add || change is TravelLedgerChange.Edit ||
+                (change is TravelLedgerChange.Delete && editor.base?.id == change.id)
+        )
         mutableState.update { current ->
             current.copy(
                 ledger = exception.latest ?: current.ledger,
@@ -316,7 +312,6 @@ internal class TravelLedgerViewModel(
                 editor = if (deleted && editorAction) null else current.editor?.let {
                     if (editorAction) it.copy(failure = exception.failure, conflict = editConflict) else it
                 },
-                editorVisible = current.editorVisible && !(deleted && editorAction),
                 undo = if (expired && change is TravelLedgerChange.Restore) current.undo.filterNot { it.expense.id == change.id } else current.undo,
             )
         }
