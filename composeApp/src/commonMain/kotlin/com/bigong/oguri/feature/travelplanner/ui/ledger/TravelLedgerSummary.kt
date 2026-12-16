@@ -69,7 +69,7 @@ internal fun LedgerSummaryLinks(ledger: TravelLedger, onStatistics: () -> Unit, 
     val direction = when {
         mine > 0 -> stringResource(Res.string.ledger_settlement_direction, stringResource(Res.string.ledger_receivable))
         mine < 0 -> stringResource(Res.string.ledger_settlement_direction, stringResource(Res.string.ledger_payable))
-        completed != null -> stringResource(Res.string.ledger_complete)
+        completed != null -> stringResource(Res.string.ledger_settled)
         else -> stringResource(Res.string.ledger_settlement)
     }
     val amount = when {
@@ -252,7 +252,7 @@ internal fun ColumnScope.LedgerSettlementPage(ledger: TravelLedger, state: Trave
                     LedgerAmount(kotlin.math.abs(balance))
                 }
                 latest != null -> {
-                    LedgerMuted(stringResource(Res.string.ledger_complete))
+                    LedgerMuted(stringResource(Res.string.ledger_settled))
                     LedgerAmount(latest.amountKrw)
                     val incoming = latest.recipientId == memberId
                     LedgerMuted(stringResource(if (incoming) Res.string.ledger_received_from else Res.string.ledger_sent_to,
@@ -350,7 +350,7 @@ internal fun ColumnScope.LedgerSettlementPage(ledger: TravelLedger, state: Trave
 @Composable
 private fun CompletedSettlementRow(ledger: TravelLedger, entry: TravelLedgerCompletedTransfer, editable: Boolean, onCancel: () -> Unit) {
     LedgerCard(Modifier.fillMaxWidth()) {
-        LedgerMuted(stringResource(Res.string.ledger_complete))
+        LedgerMuted(stringResource(Res.string.ledger_settled))
         Text(ledgerTransferLabel(ledger, entry.transfer))
         if (entry.transfer.involves(ledger.currentMemberId)) {
             TravelOutlineButton(onClick = onCancel, enabled = editable) { Text(stringResource(Res.string.ledger_cancel_completion)) }

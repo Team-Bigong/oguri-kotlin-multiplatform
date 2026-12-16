@@ -100,6 +100,7 @@
     <string name="ledger_copied">Settlement copied.</string>
     <string name="ledger_transfer">%1$s → %2$s %3$s</string>
     <string name="ledger_complete">Mark settled</string>
+    <string name="ledger_settled">Settled</string>
     <string name="ledger_complete_title">Mark this transfer as settled?</string>
     <string name="ledger_confirm_complete">Complete</string>
     <string name="ledger_completed">Settlement completed.</string>

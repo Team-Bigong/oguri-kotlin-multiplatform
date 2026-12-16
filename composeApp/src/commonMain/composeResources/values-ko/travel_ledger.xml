@@ -100,6 +100,7 @@
     <string name="ledger_copied">정산 내용을 복사했어요</string>
     <string name="ledger_transfer">%1$s → %2$s %3$s</string>
     <string name="ledger_complete">정산 완료</string>
+    <string name="ledger_settled">정산 완료</string>
     <string name="ledger_complete_title">정산을 완료할까요?</string>
     <string name="ledger_confirm_complete">완료</string>
     <string name="ledger_completed">정산을 완료했어요</string>

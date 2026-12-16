@@ -100,6 +100,7 @@
     <string name="ledger_copied">精算内容をコピーしました</string>
     <string name="ledger_transfer">%1$s → %2$s %3$s</string>
     <string name="ledger_complete">精算完了</string>
+    <string name="ledger_settled">精算済み</string>
     <string name="ledger_complete_title">この精算を完了しますか？</string>
     <string name="ledger_confirm_complete">完了</string>
     <string name="ledger_completed">精算が完了しました</string>

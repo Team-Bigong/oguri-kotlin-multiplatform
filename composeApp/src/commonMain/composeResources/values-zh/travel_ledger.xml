@@ -100,6 +100,7 @@
     <string name="ledger_copied">已复制结算内容</string>
     <string name="ledger_transfer">%1$s → %2$s %3$s</string>
     <string name="ledger_complete">完成结算</string>
+    <string name="ledger_settled">已结算</string>
     <string name="ledger_complete_title">要完成这笔结算吗？</string>
     <string name="ledger_confirm_complete">完成</string>
     <string name="ledger_completed">已完成结算</string>
