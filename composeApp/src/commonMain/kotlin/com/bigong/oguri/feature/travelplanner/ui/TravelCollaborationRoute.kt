@@ -15,29 +15,30 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import kotlinx.datetime.toLocalDateTime
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -57,31 +58,39 @@ import com.bigong.oguri.core.platform.SharePayload
 import com.bigong.oguri.core.platform.shareContent
 import com.bigong.oguri.core.util.extension.noRippleClickable
 import com.bigong.oguri.domain.model.TravelDates
+import com.bigong.oguri.domain.model.TravelLedgerException
+import com.bigong.oguri.domain.model.TravelLedgerLeavePreview
 import com.bigong.oguri.domain.model.TravelPlan
+import com.bigong.oguri.domain.model.TravelPlanFailure
 import com.bigong.oguri.domain.model.TravelPlanSource
-import com.bigong.oguri.feature.travelplanner.ui.component.TravelDetailsDialog
-import com.bigong.oguri.feature.travelplanner.ui.component.TravelInviteConfirmation
-import com.bigong.oguri.feature.travelplanner.ui.component.TravelInlineFailure
 import com.bigong.oguri.feature.travelplanner.ui.component.TravelBottomAction
+import com.bigong.oguri.feature.travelplanner.ui.component.TravelDetailsDialog
+import com.bigong.oguri.feature.travelplanner.ui.component.TravelInlineFailure
+import com.bigong.oguri.feature.travelplanner.ui.component.TravelInviteConfirmation
 import com.bigong.oguri.feature.travelplanner.ui.component.TravelInviteSkeleton
 import com.bigong.oguri.feature.travelplanner.ui.component.TravelIssueCard
-import com.bigong.oguri.domain.model.TravelPlanFailure
 import com.bigong.oguri.feature.travelplanner.ui.component.TravelOutlineButton
 import com.bigong.oguri.feature.travelplanner.ui.component.TravelPlannerPage
 import com.bigong.oguri.feature.travelplanner.ui.component.TravelPrimaryButton
 import com.bigong.oguri.feature.travelplanner.ui.component.TravelTextButton
 import com.bigong.oguri.feature.travelplanner.ui.component.travelTextStyle
+import com.bigong.oguri.feature.travelplanner.ui.ledger.TravelLedgerViewModel
+import com.bigong.oguri.feature.travelplanner.ui.ledger.ledgerWon
+import kotlinx.coroutines.launch
+import kotlinx.datetime.toLocalDateTime
 import oguri.composeapp.generated.resources.*
 import oguri.composeapp.generated.resources.Res
-import oguri.composeapp.generated.resources.ic_travel_member
-import oguri.composeapp.generated.resources.ic_travel_link
-import oguri.composeapp.generated.resources.ic_travel_row_arrow
 import oguri.composeapp.generated.resources.ic_right_arrow
+import oguri.composeapp.generated.resources.ic_travel_link
+import oguri.composeapp.generated.resources.ic_travel_member
+import oguri.composeapp.generated.resources.ic_travel_row_arrow
+import oguri.composeapp.generated.resources.ledger_leave_load_failed
+import oguri.composeapp.generated.resources.ledger_leave_payable
+import oguri.composeapp.generated.resources.ledger_leave_receivable
 import oguri.composeapp.generated.resources.travel_accept_ownership
 import oguri.composeapp.generated.resources.travel_apply
 import oguri.composeapp.generated.resources.travel_cancel
 import oguri.composeapp.generated.resources.travel_confirm_member_action
-import oguri.composeapp.generated.resources.travel_share_invite
 import oguri.composeapp.generated.resources.travel_dates_value
 import oguri.composeapp.generated.resources.travel_delete_trip
 import oguri.composeapp.generated.resources.travel_invitation
@@ -101,6 +110,7 @@ import oguri.composeapp.generated.resources.travel_ownership_pending
 import oguri.composeapp.generated.resources.travel_recent_changes
 import oguri.composeapp.generated.resources.travel_remove_member
 import oguri.composeapp.generated.resources.travel_revoke_invite
+import oguri.composeapp.generated.resources.travel_share_invite
 import oguri.composeapp.generated.resources.travel_sign_in
 import oguri.composeapp.generated.resources.travel_trip_info
 import org.jetbrains.compose.resources.painterResource
@@ -115,6 +125,7 @@ private sealed interface TravelManagementPage {
 @Composable
 internal fun TravelMembersRoute(
     cityViewModel: TravelPlannerViewModel,
+    ledgerViewModel: TravelLedgerViewModel,
     planId: String,
     viewModel: TravelCollaborationViewModel,
     onBack: () -> Unit,
@@ -152,7 +163,16 @@ internal fun TravelMembersRoute(
     var confirmationKind by remember { mutableStateOf("delete") }
     var confirmation by remember { mutableStateOf<(() -> Unit)?>(null) }
     LaunchedEffect(viewModel, planId) { viewModel.members(planId) }
-    LaunchedEffect(state.closed) { if (state.closed) onClosed() }
+    LaunchedEffect(state.closed) {
+        if (state.closed) {
+            ledgerViewModel.forget(planId)
+            onClosed()
+        }
+    }
+    val ledgerScope = rememberCoroutineScope()
+    var checkingLedger by remember(planId) { mutableStateOf(false) }
+    var leavePreview by remember(planId) { mutableStateOf<TravelLedgerLeavePreview?>(null) }
+    var leavePreviewFailed by remember(planId) { mutableStateOf(false) }
     val destination = when {
         showMembers -> TravelManagementPage.Members
         else -> state.detailsPlan?.let { TravelManagementPage.Details(it) } ?: TravelManagementPage.More
@@ -313,9 +333,23 @@ internal fun TravelMembersRoute(
                         }
                         HorizontalDivider(color = colors.borderSubtle)
                     } else {
-                        TravelManagementRow(stringResource(Res.string.travel_leave_trip), !state.busy, destructive = true) {
-                            confirmationKind = "leave"; confirmation = { viewModel.leave(planId) }
+                        TravelManagementRow(stringResource(Res.string.travel_leave_trip), !state.busy && !checkingLedger, destructive = true) {
+                            checkingLedger = true
+                            ledgerScope.launch {
+                                try {
+                                    leavePreview = ledgerViewModel.leavePreview(planId)
+                                    leavePreviewFailed = false
+                                } catch (_: TravelLedgerException) {
+                                    leavePreview = null
+                                    leavePreviewFailed = true
+                                } finally {
+                                    checkingLedger = false
+                                }
+                                confirmationKind = "leave"
+                                confirmation = { viewModel.leave(planId) }
+                            }
                         }
+                        if (checkingLedger) LinearProgressIndicator(Modifier.fillMaxWidth())
                         HorizontalDivider(color = colors.borderSubtle)
                         Text(stringResource(Res.string.travel_leave_explanation), Modifier.padding(horizontal = 24.dp, vertical = 10.dp), style = OguriTheme.typography.caption, color = colors.textTertiary)
                     }
@@ -370,11 +404,22 @@ internal fun TravelMembersRoute(
             "accept" -> Triple(Res.string.travel_confirm_accept_title, Res.string.travel_confirm_accept_message, Res.string.travel_action_accept)
             else -> Triple(Res.string.travel_confirm_delete_title, Res.string.travel_confirm_delete_message, Res.string.travel_delete)
         }
+        val preview = leavePreview
+        val message = if (confirmationKind == "leave") {
+            when {
+                preview != null && preview.receivableKrw > 0 ->
+                    stringResource(Res.string.ledger_leave_receivable, ledgerWon(preview.receivableKrw))
+                preview != null && preview.payableKrw > 0 ->
+                    stringResource(Res.string.ledger_leave_payable, ledgerWon(preview.payableKrw))
+                leavePreviewFailed -> stringResource(Res.string.ledger_leave_load_failed)
+                else -> stringResource(labels.second)
+            }
+        } else stringResource(labels.second)
         com.bigong.oguri.core.ui.component.ConfirmAlertDialog(
             iconResource = if (confirmationKind in listOf("transfer", "accept")) Res.drawable.ic_info else Res.drawable.ic_alert,
             iconTint = if (confirmationKind in listOf("transfer", "accept")) OguriTheme.colors.mint else OguriTheme.colors.orange,
             messageColor = if (confirmationKind in listOf("transfer", "accept")) OguriTheme.colors.textTertiary else OguriTheme.colors.orange,
-            titleText = stringResource(labels.first), messageText = stringResource(labels.second),
+            titleText = stringResource(labels.first), messageText = message,
             confirmButtonText = stringResource(labels.third), cancelButtonText = stringResource(Res.string.travel_cancel),
             onDismissRequest = { confirmation = null }, onCancelClick = { confirmation = null },
             onConfirmClick = { confirmation = null; action() },

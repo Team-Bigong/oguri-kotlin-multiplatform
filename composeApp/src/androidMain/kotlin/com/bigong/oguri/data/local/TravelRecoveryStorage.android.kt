@@ -13,16 +13,19 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-private object AndroidTravelRecoveryStorage : TravelRecoveryStorage {
-    private const val KEY_ALIAS = "oguri-travel-recovery"
-    private const val NONCE_SIZE = 12
-    private const val TAG_BITS = 128
-    private const val CIPHER = "AES/GCM/NoPadding"
+private class AndroidTravelRecoveryStorage(private val fileName: String) : TravelRecoveryStorage {
+    private val keyAlias: String = "oguri-$fileName"
+
+    private companion object {
+        const val NONCE_SIZE: Int = 12
+        const val TAG_BITS: Int = 128
+        const val CIPHER: String = "AES/GCM/NoPadding"
+    }
 
     @Synchronized
     override fun <Result> access(block: (String?, (String?) -> Unit) -> Result): Result {
         val context = requireNotNull(OguriPlatformContextHolder.applicationContext)
-        val file = AtomicFile(File(context.noBackupFilesDir, "travel-recovery"))
+        val file = AtomicFile(File(context.noBackupFilesDir, fileName))
         val stored =
             try {
                 file.readFully().let { bytes ->
@@ -62,14 +65,14 @@ private object AndroidTravelRecoveryStorage : TravelRecoveryStorage {
 
     private fun key(): SecretKey {
         val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        val existing = keyStore.getKey(KEY_ALIAS, null) as? SecretKey
+        val existing = keyStore.getKey(keyAlias, null) as? SecretKey
         if (existing != null) return existing
         return KeyGenerator
             .getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
             .apply {
                 init(
                     KeyGenParameterSpec
-                        .Builder(KEY_ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                        .Builder(keyAlias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
                         .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
                         .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
                         .build(),
@@ -78,4 +81,11 @@ private object AndroidTravelRecoveryStorage : TravelRecoveryStorage {
     }
 }
 
-actual fun travelRecoveryStorage(): TravelRecoveryStorage = AndroidTravelRecoveryStorage
+private val planRecoveryStorage = AndroidTravelRecoveryStorage("travel-recovery")
+private val ledgerRecoveryStorage = AndroidTravelRecoveryStorage("travel-ledger-recovery")
+
+internal actual fun travelRecoveryStorage(file: TravelRecoveryFile): TravelRecoveryStorage =
+    when (file) {
+        TravelRecoveryFile.PLAN -> planRecoveryStorage
+        TravelRecoveryFile.LEDGER -> ledgerRecoveryStorage
+    }

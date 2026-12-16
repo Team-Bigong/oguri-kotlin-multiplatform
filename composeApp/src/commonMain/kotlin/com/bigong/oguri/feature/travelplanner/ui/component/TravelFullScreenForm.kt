@@ -32,10 +32,11 @@ internal fun TravelFullScreenForm(
     contentPadding: PaddingValues = PaddingValues(20.dp),
     showBottomActions: Boolean = true,
     embedded: Boolean = false,
+    resizeForKeyboard: Boolean = false,
     actions: @Composable () -> Unit = { Spacer(Modifier.size(48.dp)) },
 ) {
     val form: @Composable () -> Unit = {
-        TravelPlannerPage(title = "", onBack = null, modifier = modifier) {
+        TravelPlannerPage(title = "", onBack = null, modifier = modifier, resizeForKeyboard = resizeForKeyboard) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 TravelIconButton(onClick = onDismissRequest) { Icon(painterResource(Res.drawable.ic_travel_back), stringResource(Res.string.travel_back)) }
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { ProvideTextStyle(OguriTheme.typography.cardTitle, title) }

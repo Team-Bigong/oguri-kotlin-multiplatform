@@ -28,8 +28,10 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -51,6 +53,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
@@ -103,7 +106,9 @@ import com.bigong.oguri.feature.travelplanner.ui.component.TravelIconButton
 import com.bigong.oguri.feature.travelplanner.ui.component.TravelInlineFailure
 import com.bigong.oguri.feature.travelplanner.ui.component.TravelLoadFailure
 import com.bigong.oguri.feature.travelplanner.ui.component.TravelLoading
+import com.bigong.oguri.feature.travelplanner.ui.component.TravelOfflineBanner
 import com.bigong.oguri.feature.travelplanner.ui.component.TravelPlanPane
+import com.bigong.oguri.feature.travelplanner.ui.component.TravelPlanTabs
 import com.bigong.oguri.feature.travelplanner.ui.component.TravelPlannerPage
 import com.bigong.oguri.feature.travelplanner.ui.component.TravelTextButton
 import com.bigong.oguri.feature.travelplanner.ui.component.TravelVisitDetailsSheet
@@ -114,7 +119,10 @@ import com.bigong.oguri.feature.travelplanner.ui.component.label
 import com.bigong.oguri.feature.travelplanner.ui.component.travelTextStyle
 import com.bigong.oguri.feature.travelplanner.ui.component.travelConnectionColor
 import com.bigong.oguri.feature.travelplanner.ui.component.travelDistanceLabel
+import com.bigong.oguri.feature.travelplanner.ui.ledger.model.LedgerPage
+import com.bigong.oguri.feature.travelplanner.ui.ledger.title
 import com.bigong.oguri.feature.travelplanner.ui.model.TravelCity
+import com.bigong.oguri.feature.travelplanner.ui.model.TravelPlanTab
 import com.bigong.oguri.feature.travelplanner.ui.model.TravelPlannerUiState
 import com.bigong.oguri.feature.travelplanner.ui.model.TravelVisitDraft
 import com.bigong.oguri.feature.travelplanner.ui.model.hasEnded
@@ -149,7 +157,6 @@ import oguri.composeapp.generated.resources.travel_has_note
 import oguri.composeapp.generated.resources.travel_manage
 import oguri.composeapp.generated.resources.travel_move_down
 import oguri.composeapp.generated.resources.travel_move_up
-import oguri.composeapp.generated.resources.ic_travel_offline
 import oguri.composeapp.generated.resources.travel_offline_snapshot
 import oguri.composeapp.generated.resources.travel_order_cannot_reapply
 import oguri.composeapp.generated.resources.travel_order_matches
@@ -175,6 +182,11 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun TravelPlanScreen(
     state: TravelPlannerUiState,
+    selectedTab: TravelPlanTab,
+    onSelectTab: (TravelPlanTab) -> Unit,
+    ledgerPage: LedgerPage,
+    onCloseLedgerPage: () -> Unit,
+    ledger: @Composable ColumnScope.() -> Unit,
     referenceCoordinates: List<TravelCoordinates>,
     onBack: () -> Unit,
     onOpenPlans: () -> Unit,
@@ -206,29 +218,38 @@ internal fun TravelPlanScreen(
     val plan = state.plan
     val failure = state.failure
     val loadingPlan = plan == null && (failure == null || (state.isLoading && failure == TravelPlanFailure.CONNECTION))
-    val offlineMessage = stringResource(Res.string.travel_offline_snapshot)
+    val showsTabs = plan != null || loadingPlan || failure == TravelPlanFailure.CONNECTION
+    val showsLedger = showsTabs && selectedTab == TravelPlanTab.LEDGER
+    val ledgerDetail = ledgerPage.takeIf { showsLedger && it != LedgerPage.LEDGER }
+    val tabStates = rememberSaveableStateHolder()
     TravelPlannerPage(
-        title = plan?.summary?.details?.title ?: stringResource(Res.string.travel_trip),
-        onBack = onBack,
+        title = ledgerDetail?.let { stringResource(it.title()) }
+            ?: plan?.summary?.details?.title ?: stringResource(Res.string.travel_trip),
+        onBack = if (ledgerDetail != null) onCloseLedgerPage else onBack,
         isSaving = state.isSaving,
         showTopDivider = false,
-        loadingTitle = loadingPlan,
+        loadingTitle = loadingPlan && ledgerDetail == null,
         actions = {
-            if (plan != null) {
+            if (ledgerDetail == null && plan != null) {
                 TravelIconButton(onClick = onMembers, enabled = !state.isSaving && !state.canRetrySave) {
                     Icon(painterResource(Res.drawable.ic_travel_more), stringResource(Res.string.travel_manage), tint = Neutral100)
                 }
-            } else if (loadingPlan) {
+            } else if (ledgerDetail == null && loadingPlan) {
                 TravelIconButton(onClick = onMembers, enabled = false) {
                     Icon(painterResource(Res.drawable.ic_travel_more), contentDescription = null, tint = Neutral100)
                 }
             }
         },
     ) {
+        if (showsTabs && ledgerDetail == null) TravelPlanTabs(selectedTab, enabled = !state.isSaving, onSelect = onSelectTab)
+        if (showsLedger) {
+            tabStates.SaveableStateProvider(TravelPlanTab.LEDGER.name) { ledger() }
+            return@TravelPlannerPage
+        }
         if (plan == null) {
             when {
                 loadingPlan -> {
-                    TravelPlanSkeleton(Modifier.weight(1f))
+                    TravelPlanSkeleton(Modifier.weight(1f).padding(top = 5.dp))
                     TravelBottomAction(enabled = false, onClick = {}) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(painterResource(Res.drawable.ic_travel_plus), null, Modifier.size(18.dp))
@@ -268,12 +289,7 @@ internal fun TravelPlanScreen(
                 order.mapNotNull(byId::get)
             } ?: savedVisits
         val canEdit = !state.isSaving && !state.isLoading && !state.canRetrySave && !state.needsLatestPlan && !state.isOffline
-        if (state.isOffline) {
-            Row(Modifier.fillMaxWidth().background(OguriTheme.colors.backgroundTertiary).heightIn(min = 42.dp).padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(painterResource(oguri.composeapp.generated.resources.Res.drawable.ic_travel_offline), null, Modifier.size(18.dp), tint = OguriTheme.colors.textTertiary)
-                Text(offlineMessage, style = OguriTheme.typography.bodySmall, color = OguriTheme.colors.textSecondary)
-            }
-        }
+        if (state.isOffline) TravelOfflineBanner(stringResource(Res.string.travel_offline_snapshot)) else Spacer(Modifier.height(5.dp))
         TravelDaySelector(
             dates = dates,
             selectedDay = state.selectedDay,

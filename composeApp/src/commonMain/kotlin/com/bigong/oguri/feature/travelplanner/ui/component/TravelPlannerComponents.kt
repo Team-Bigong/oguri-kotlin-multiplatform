@@ -16,7 +16,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -65,6 +67,7 @@ import oguri.composeapp.generated.resources.Res
 import oguri.composeapp.generated.resources.common_network_error_message
 import oguri.composeapp.generated.resources.travel_retry
 import oguri.composeapp.generated.resources.ic_travel_back
+import oguri.composeapp.generated.resources.ic_travel_offline
 import oguri.composeapp.generated.resources.travel_back
 import oguri.composeapp.generated.resources.travel_conflict_title
 import oguri.composeapp.generated.resources.travel_conflict_message
@@ -98,7 +101,8 @@ internal fun TravelPlannerPage(
     showTopDivider: Boolean = true,
     modifier: Modifier = Modifier,
     loadingTitle: Boolean = false,
-    contentInsets: WindowInsets = WindowInsets.safeDrawing,
+    contentInsets: WindowInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout),
+    resizeForKeyboard: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     PlatformBackHandler(enabled = isSaving) {}
@@ -108,7 +112,10 @@ internal fun TravelPlannerPage(
             color = OguriTheme.colors.backgroundSecondary,
             contentColor = Neutral100,
         ) {
-            Column(Modifier.fillMaxSize().windowInsetsPadding(contentInsets).imePadding()) {
+            Column(
+                Modifier.fillMaxSize().windowInsetsPadding(contentInsets)
+                    .then(if (resizeForKeyboard) Modifier.imePadding() else Modifier),
+            ) {
                 if (onBack == null && title.isNotEmpty()) {
                     Row(
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp),
@@ -306,6 +313,19 @@ internal fun TravelInlineFailure(
         retryLabel = retryLabel,
         modifier = modifier,
     )
+}
+
+@Composable
+internal fun TravelOfflineBanner(message: String) {
+    val colors = OguriTheme.colors
+    Row(
+        Modifier.fillMaxWidth().background(colors.backgroundTertiary).heightIn(min = 42.dp).padding(horizontal = 20.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(painterResource(Res.drawable.ic_travel_offline), null, Modifier.size(18.dp), tint = colors.textTertiary)
+        Text(message, style = OguriTheme.typography.bodySmall, color = colors.textSecondary)
+    }
 }
 
 @Composable

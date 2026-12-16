@@ -1,6 +1,7 @@
 package com.bigong.oguri.core.network
 
 import com.bigong.oguri.data.local.TokenLocalDataSource
+import com.bigong.oguri.data.local.TravelRecoveryFile
 import com.bigong.oguri.data.local.travelRecoveryStorage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -122,5 +123,7 @@ private fun accountSubject(accessToken: String): String? =
     }.getOrNull()
 
 private fun purgeTravelRecovery() {
-    runCatching { travelRecoveryStorage().access { _, write -> write(null) } }
+    TravelRecoveryFile.entries.forEach { file ->
+        runCatching { travelRecoveryStorage(file).access { _, write -> write(null) } }
+    }
 }

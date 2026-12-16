@@ -21,6 +21,7 @@ import com.bigong.oguri.data.repository.DefaultHomeRepository
 import com.bigong.oguri.data.repository.DefaultMyPageRepository
 import com.bigong.oguri.data.repository.DefaultPlaceDetailRepository
 import com.bigong.oguri.data.repository.DefaultSearchRepository
+import com.bigong.oguri.data.repository.DefaultTravelLedgerRepository
 import com.bigong.oguri.data.repository.DefaultTravelPlanRepository
 import com.bigong.oguri.data.repository.DefaultTravelRecommendationUsageRepository
 import com.bigong.oguri.data.repository.DefaultTravelRecoveryRepository
@@ -32,6 +33,7 @@ import com.bigong.oguri.domain.repository.MyPageRepository
 import com.bigong.oguri.domain.repository.PlaceDetailRepository
 import com.bigong.oguri.domain.repository.SearchRepository
 import com.bigong.oguri.domain.repository.TravelCollaborationRepository
+import com.bigong.oguri.domain.repository.TravelLedgerRepository
 import com.bigong.oguri.domain.repository.TravelPlaceRepository
 import com.bigong.oguri.domain.repository.TravelPlanRepository
 import com.bigong.oguri.domain.repository.TravelRecommendationUsageRepository
@@ -48,6 +50,7 @@ import com.bigong.oguri.feature.search.ui.SearchViewModel
 import com.bigong.oguri.feature.splash.ui.SplashViewModel
 import com.bigong.oguri.feature.travelplanner.ui.TravelCollaborationViewModel
 import com.bigong.oguri.feature.travelplanner.ui.TravelPlannerViewModel
+import com.bigong.oguri.feature.travelplanner.ui.ledger.TravelLedgerViewModel
 import dev.zacsweers.metro.DependencyGraph
 import dev.zacsweers.metro.Provider
 import dev.zacsweers.metro.Provides
@@ -55,7 +58,7 @@ import io.ktor.client.HttpClient
 import com.bigong.oguri.data.local.provideRecentSearchKeywordLocalDataSource as createRecentSearchKeywordLocalDataSource
 
 @DependencyGraph
-interface AppGraph {
+internal interface AppGraph {
     val deepLinkStore: DeepLinkStore
     val calendarViewModelProvider: Provider<CalendarViewModel>
     val homeViewModelProvider: Provider<HomeViewModel>
@@ -67,6 +70,7 @@ interface AppGraph {
     val searchViewModelProvider: Provider<SearchViewModel>
     val splashViewModelProvider: Provider<SplashViewModel>
     val travelCollaborationViewModelProvider: Provider<TravelCollaborationViewModel>
+    val travelLedgerViewModelProvider: Provider<TravelLedgerViewModel>
     val travelPlannerViewModelProvider: Provider<TravelPlannerViewModel>
     val travelRecommendationUsage: TravelRecommendationUsageRepository
 
@@ -108,6 +112,9 @@ interface AppGraph {
 
     @Provides
     fun provideSearchRepository(implementation: DefaultSearchRepository): SearchRepository = implementation
+
+    @Provides
+    fun provideTravelLedgerRepository(implementation: DefaultTravelLedgerRepository): TravelLedgerRepository = implementation
 
     @Provides
     fun provideTravelPlanRepository(implementation: DefaultTravelPlanRepository): TravelPlanRepository = implementation
