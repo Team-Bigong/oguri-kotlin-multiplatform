@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import com.bigong.oguri.core.designsystem.OguriTheme
 import com.bigong.oguri.core.util.extension.noRippleClickable
 import com.bigong.oguri.domain.model.TravelLedger
+import com.bigong.oguri.domain.model.TravelLedgerChange
 import com.bigong.oguri.domain.model.TravelLedgerCompletedTransfer
 import com.bigong.oguri.domain.model.TravelLedgerTransfer
 import com.bigong.oguri.feature.travelplanner.ui.component.*
@@ -115,6 +116,13 @@ internal fun LedgerBudgetSheet(ledger: TravelLedger, state: TravelLedgerUiState,
                 TravelIssueCard(
                     stringResource(Res.string.ledger_pending),
                     onRetry = actions.retryPending.takeUnless { state.offline },
+                )
+            }
+            state.failedBudgetChange?.let { change ->
+                val removing = change is TravelLedgerChange.RemoveBudget
+                TravelIssueCard(
+                    stringResource(if (removing) Res.string.ledger_delete_failed else Res.string.travel_save_failed_label),
+                    description = if (removing) null else stringResource(Res.string.ledger_keep_input),
                 )
             }
             if (ledger.revision != revision && state.pending == null) LedgerMuted(stringResource(Res.string.ledger_changed))

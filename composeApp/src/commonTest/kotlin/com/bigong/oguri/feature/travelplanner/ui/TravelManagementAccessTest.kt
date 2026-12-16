@@ -174,6 +174,20 @@ class TravelManagementAccessTest {
     }
 
     @Test
+    fun rejectedBudgetStaysVisibleUntilDismissed() = runTest {
+        val repository = ManagementLedger()
+        val viewModel = TravelLedgerViewModel(repository, ManagementPlans(), UnusedLedgerPlaces())
+        viewModel.refresh("plan")
+        repository.failure = TravelLedgerException(TravelLedgerFailure.INVALID)
+        viewModel.saveBudget("plan", 1, 1_000)
+        advanceUntilIdle()
+        assertEquals(TravelLedgerChange.SetBudget(1, 1_000), viewModel.state.value.failedBudgetChange)
+
+        viewModel.dismissBudgetFailure()
+        assertNull(viewModel.state.value.failedBudgetChange)
+    }
+
+    @Test
     fun losingTripAccessClearsTheLedgerAndItsDraft() = runTest {
         val repository = ManagementLedger()
         val viewModel = TravelLedgerViewModel(repository, ManagementPlans(), UnusedLedgerPlaces())

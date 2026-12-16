@@ -52,6 +52,7 @@ internal class LedgerActions(
     val retryPending: () -> Unit,
     val saveBudget: (Long, Long) -> Unit,
     val removeBudget: (Long) -> Unit,
+    val dismissBudgetFailure: () -> Unit,
     val complete: (Long, TravelLedgerTransfer) -> Unit,
     val cancelCompletion: (Long, String) -> Unit,
     val copied: () -> Unit,
@@ -107,7 +108,10 @@ internal fun ColumnScope.TravelLedgerScreen(
         }
     }
     if (ledger != null && state.editor != null) TravelExpenseSheet(ledger, state, actions)
-    if (ledger != null && budgetVisible) LedgerBudgetSheet(ledger, state, actions) { budgetVisible = false }
+    if (ledger != null && budgetVisible) LedgerBudgetSheet(ledger, state, actions) {
+        budgetVisible = false
+        actions.dismissBudgetFailure()
+    }
 }
 
 @Composable

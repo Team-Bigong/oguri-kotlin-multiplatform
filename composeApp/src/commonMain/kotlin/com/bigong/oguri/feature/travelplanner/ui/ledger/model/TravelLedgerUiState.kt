@@ -4,6 +4,7 @@ import com.bigong.oguri.domain.model.TravelExpense
 import com.bigong.oguri.domain.model.TravelExpenseCategory
 import com.bigong.oguri.domain.model.TravelExpenseInput
 import com.bigong.oguri.domain.model.TravelLedger
+import com.bigong.oguri.domain.model.TravelLedgerChange
 import com.bigong.oguri.domain.model.TravelLedgerCommand
 import com.bigong.oguri.domain.model.TravelLedgerDay
 import com.bigong.oguri.domain.model.TravelLedgerDayKind
@@ -22,6 +23,7 @@ internal data class TravelLedgerUiState(
     val saving: Boolean = false,
     val editor: ExpenseEditor? = null,
     val pending: TravelLedgerCommand? = null,
+    val failedBudgetChange: TravelLedgerChange? = null,
     val undo: List<ExpenseUndo> = emptyList(),
     val itinerary: LedgerItinerary = LedgerItinerary(),
 ) {

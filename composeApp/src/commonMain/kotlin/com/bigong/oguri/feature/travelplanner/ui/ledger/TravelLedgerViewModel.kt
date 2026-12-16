@@ -221,6 +221,7 @@ internal class TravelLedgerViewModel(
 
     fun saveBudget(planId: String, revision: Long, amount: Long) = submit(planId, TravelLedgerChange.SetBudget(revision, amount))
     fun removeBudget(planId: String, revision: Long) = submit(planId, TravelLedgerChange.RemoveBudget(revision))
+    fun dismissBudgetFailure() = mutableState.update { it.copy(failedBudgetChange = null) }
     fun complete(planId: String, revision: Long, transfer: TravelLedgerTransfer) = submit(planId, TravelLedgerChange.Complete(revision, transfer))
     fun cancelCompletion(planId: String, revision: Long, id: String) = submit(planId, TravelLedgerChange.Cancel(revision, id))
 
@@ -245,7 +246,7 @@ internal class TravelLedgerViewModel(
     private fun execute(planId: String, command: TravelLedgerCommand) {
         val writeGeneration = ++generation
         val previous = state.value
-        mutableState.update { it.copy(saving = true, loading = false, pending = command, editor = it.editor?.copy(failure = null)) }
+        mutableState.update { it.copy(saving = true, loading = false, pending = command, failedBudgetChange = null, editor = it.editor?.copy(failure = null)) }
         viewModelScope.launch {
             try {
                 val result = repository.change(planId, command)
@@ -320,6 +321,10 @@ internal class TravelLedgerViewModel(
             current.copy(
                 ledger = exception.latest ?: current.ledger,
                 pending = command.takeIf { exception.failure == TravelLedgerFailure.CONNECTION },
+                failedBudgetChange = change.takeIf {
+                    (it is TravelLedgerChange.SetBudget || it is TravelLedgerChange.RemoveBudget) &&
+                        exception.failure != TravelLedgerFailure.CONNECTION && exception.failure != TravelLedgerFailure.CONFLICT
+                },
                 editor = if (deleted && editorAction) null else current.editor?.let {
                     if (editorAction) it.copy(
                         failure = exception.failure,

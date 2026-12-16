@@ -68,6 +68,7 @@ internal fun ColumnScope.TravelLedgerRoute(
             retryPending = { viewModel.retryPending(planId) },
             saveBudget = { revision, amount -> viewModel.saveBudget(planId, revision, amount) },
             removeBudget = { viewModel.removeBudget(planId, it) },
+            dismissBudgetFailure = viewModel::dismissBudgetFailure,
             complete = { revision, transfer -> viewModel.complete(planId, revision, transfer) },
             cancelCompletion = { revision, id -> viewModel.cancelCompletion(planId, revision, id) },
             copied = { scope.launch { snackbar.showOguriSnackbar(getString(Res.string.ledger_copied), OguriSnackBarType.SUCCESS) } },
