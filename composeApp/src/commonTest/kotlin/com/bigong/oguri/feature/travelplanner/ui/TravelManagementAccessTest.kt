@@ -116,6 +116,27 @@ class TravelManagementAccessTest {
     }
 
     @Test
+    fun backgroundLedgerRefreshShowsOtherMembersChangesWithoutReturningToLoading() = runTest {
+        val repository = ManagementLedger()
+        val viewModel = TravelLedgerViewModel(repository, ManagementPlans(), UnusedLedgerPlaces())
+        repository.loadSnapshot = { throw TravelLedgerException(TravelLedgerFailure.CONNECTION) }
+        viewModel.refresh("plan")
+        assertEquals(TravelLedgerFailure.CONNECTION, viewModel.state.value.failure)
+
+        val response = CompletableDeferred<TravelLedger>()
+        repository.loadSnapshot = { response.await() }
+        launch { viewModel.refresh("plan", background = true) }
+        runCurrent()
+        assertFalse(viewModel.state.value.loading)
+        assertEquals(TravelLedgerFailure.CONNECTION, viewModel.state.value.failure)
+
+        response.complete(repository.initial.copy(revision = 2))
+        advanceUntilIdle()
+        assertEquals(2L, viewModel.state.value.ledger?.revision)
+        assertNull(viewModel.state.value.failure)
+    }
+
+    @Test
     fun losingTripAccessClearsTheLedgerAndItsDraft() = runTest {
         val repository = ManagementLedger()
         val viewModel = TravelLedgerViewModel(repository, ManagementPlans(), UnusedLedgerPlaces())

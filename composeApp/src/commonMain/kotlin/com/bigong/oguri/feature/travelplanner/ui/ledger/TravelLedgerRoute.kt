@@ -16,9 +16,7 @@ import com.bigong.oguri.feature.travelplanner.ui.ledger.model.LedgerNotice
 import com.bigong.oguri.feature.travelplanner.ui.ledger.model.LedgerPage
 import com.bigong.oguri.domain.model.TravelLedgerFailure
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.seconds
 import oguri.composeapp.generated.resources.*
@@ -39,16 +37,13 @@ internal fun ColumnScope.TravelLedgerRoute(
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             launch {
                 viewModel.refresh(planId)
-                viewModel.state.map { it.failure == TravelLedgerFailure.CONNECTION }
-                    .distinctUntilChanged()
-                    .collectLatest { connectionFailed ->
-                        if (connectionFailed) {
-                            while (true) {
-                                delay(OFFLINE_RETRY_INTERVAL)
-                                if (!viewModel.state.value.loading) viewModel.refresh(planId)
-                            }
-                        }
+                while (isActive) {
+                    val failure = viewModel.state.value.failure
+                    delay(if (failure == null) REFRESH_INTERVAL else OFFLINE_RETRY_INTERVAL)
+                    if (viewModel.state.value.failure != TravelLedgerFailure.UNAVAILABLE) {
+                        viewModel.refresh(planId, background = true)
                     }
+                }
             }
             viewModel.notices.collect { notice ->
                 snackbar.showOguriSnackbar(getString(notice.resource()), notice.type())
@@ -102,4 +97,5 @@ private fun LedgerNotice.type(): OguriSnackBarType = when (this) {
     else -> OguriSnackBarType.SUCCESS
 }
 
+private val REFRESH_INTERVAL = 5.seconds
 private val OFFLINE_RETRY_INTERVAL = 15.seconds

@@ -60,10 +60,11 @@ internal class TravelLedgerViewModel(
     private var retryJob: Job? = null
     private var generation = 0L
 
-    suspend fun refresh(planId: String) {
-        if (state.value.saving) return
+    /** A background refresh keeps the current screen, including a load failure, until the result arrives. */
+    suspend fun refresh(planId: String, background: Boolean = false) {
+        if (state.value.saving || (background && state.value.loading)) return
         val requestGeneration = ++generation
-        mutableState.update { it.copy(loading = true) }
+        if (!background) mutableState.update { it.copy(loading = true) }
         try {
             val confirmed = repository.load(planId)
             val pending = repository.pending(planId)
