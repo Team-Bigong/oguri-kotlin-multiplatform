@@ -4,11 +4,13 @@
 
 ## 1. 진입과 지출 목록
 
-- `여행 상세 → 더보기 → 여행 관리 → 가계부`로 진입한다. `가계부`는 `여행 정보` 바로 아래에 둔다. 뒤로 가면 해당 여행의 `더보기`로 돌아간다. [더보기 시안][figma-more]
-- 가계부는 뒤로 가기와 제목, `지금까지 쓴 돈`·예산 카드, `통계 · 여행 중`과 `정산` 바로가기, 날짜 필터, 지출 내역, 하단 고정 `+ 지출 추가` 순서다. 하단 탭은 숨긴다. [가계부 시안][figma-ledger]
+- 여행 상세 상단의 `일정 | 가계부` 탭으로 진입한다. 처음에는 `일정`을 연다. 두 탭은 여행 제목과 `더보기`를 함께 쓰고, 뒤로 가면 여행 상세를 나간다. `더보기`에는 가계부 행을 두지 않는다. [탭 시안][figma-tabs]
+- 탭은 불러오는 중·조회 실패·오프라인에서도 표시하고, 여행을 열 수 없을 때만 숨긴다. 오프라인 배너는 탭 아래에 둔다. `일정` 탭에는 지출 금액을 표시하지 않는다.
+- `지출 통계`와 `정산`은 탭 없이 각자의 제목을 쓰는 하위 화면으로 연다. 뒤로 가면 `가계부` 탭으로 돌아온다. 탭을 바꿔도 날짜 필터와 목록 위치를 유지한다.
+- 가계부 탭은 `지금까지 쓴 돈`·예산 카드, `통계 · 여행 중`과 `정산` 바로가기, 날짜 필터, 지출 내역, 하단 고정 `+ 지출 추가` 순서다. 하단 탭은 숨긴다. [가계부 시안][figma-ledger]
 - `전체`, `여행 전`, `1일차` 이후 일차 칩은 지출 목록에 적용한다. `전체`는 여행 중 내역을 최신 일차부터 보여주고 `여행 전`을 별도 그룹으로 둔다. 그룹 헤더에는 날짜 또는 `여행 전`과 소계를 표시한다. 요약 카드에는 여행 전체 기준 수치를 유지한다.
-- 행에는 카테고리 아이콘, 지출 내용, 카테고리명과 결제자, 원화 금액을 표시한다. 외화 결제는 원래 금액과 통화를 원화 금액 아래에 표시한다. `예산에 포함`을 끈 항목은 `예산 제외`를 함께 표시한다. 행을 누르면 수정 시트를 연다.
-- 지출이 없으면 파라솔 오구리와 `아직 지출이 없어요`·`첫 지출을 추가해 보세요`를 표시한다. 가운데 `예산 설정`과 하단 `+ 지출 추가`를 제공한다. 필터 결과만 비면 칩을 유지해 다른 일차를 바로 볼 수 있게 한다. [가계부 시안][figma-ledger]
+- 행에는 카테고리 아이콘, 지출 내용, 카테고리명과 결제자, 원화 금액을 표시한다. 본인이 냈으면 `내가 결제`로 표시한다. 외화 결제는 원래 금액과 통화를 원화 금액 아래에 표시한다. `예산에 포함`을 끈 항목은 `예산 제외`를 함께 표시한다. 행을 누르면 수정 시트를 연다.
+- 지출이 없으면 파라솔 오구리와 `아직 지출이 없어요`·`첫 지출을 추가해 보세요`를 표시한다. 가운데 `예산 설정`과 하단 `+ 지출 추가`를 제공한다. 예산을 설정했다면 요약 카드와 칩을 유지하고 목록 자리에 `아직 지출이 없어요`를 표시한다. 필터 결과만 비면 칩을 유지해 다른 일차를 바로 볼 수 있게 한다. [가계부 시안][figma-ledger]
 
 ## 2. 지출 추가·수정·삭제
 
@@ -16,7 +18,7 @@
 
 | 필드 | 입력과 표시 |
 | --- | --- |
-| 금액·통화 | 금액을 입력하고 `통화` 시트에서 통화를 선택한다. 시안은 동(VND), 원(KRW), 달러(USD)를 예로 든다. 외화 입력란 아래에 적용 환율과 `약 13,200원`처럼 환산값을 보여주고, 금액이나 통화를 바꾸면 다시 계산한다. |
+| 금액·통화 | 금액을 입력하고 `통화` 시트에서 통화를 선택한다. 시안은 동(VND), 원(KRW), 달러(USD)를 예로 든다. 외화 입력란 아래에 적용 환율과 `약 13,200원`처럼 환산값을 보여주고, 금액이나 통화를 바꾸면 다시 계산한다. 원·동·엔처럼 소수를 쓰지 않는 통화에는 소수점을 입력할 수 없다. |
 | 내용 | `어디에 썼나요?`에 직접 입력하거나 `일정에서 고르기`로 여행에 등록한 방문을 선택한다. 선택 시 입력 시트로 돌아간다. |
 | 카테고리 | `맛집`, `카페`, `관광`, `숙소`, `교통`, `쇼핑`, `기타` 중 하나를 고른다. [아이콘 시안][figma-icons] |
 | 날짜 | `여행 전` 또는 `n일차 · M월 D일`을 고른다. 일차의 표시 날짜는 여행 기간을 기준으로 한다. |
@@ -53,8 +55,8 @@
 | 상태 | 표시와 가능한 행동 |
 | --- | --- |
 | 첫 조회 중 | 요약, 카드, 칩, 목록 구조의 스켈레톤. `지출 추가` 비활성. |
-| 조회 실패 | `정보를 불러오지 못했어요`·`일정은 그대로 볼 수 있어요`와 `다시 시도하기`. 뒤로 가기로 여행 관리 화면에 돌아갈 수 있다. |
-| 오프라인에서 확인된 내역이 있음 | 상단 `오프라인 · 마지막으로 확인한 내역이에요` 배너와 읽기 전용 목록. 지출 추가·수정·삭제, 예산 변경, 정산 상태 변경은 비활성화한다. |
+| 조회 실패 | `정보를 불러오지 못했어요`·`일정은 그대로 볼 수 있어요`와 `다시 시도하기`. `일정` 탭으로 바꿔 일정을 볼 수 있다. |
+| 오프라인에서 확인된 내역이 있음 | 상단 `오프라인 · 마지막으로 확인한 내역이에요` 배너와 읽기 전용 목록. 지출 추가·수정·삭제, 예산 변경, 정산 상태 변경은 비활성화한다. 화면을 보는 동안 주기적으로 다시 연결한다. |
 
 연결 상태와 목록이 비어 있는 상태를 구분한다. [가계부 시안][figma-ledger] · [상황별 화면 명세][figma-states]
 
@@ -62,7 +64,7 @@
 
 | 구현 영역 | 재사용할 코드와 적용 방법 |
 | --- | --- |
-| 진입·내비게이션 | `TravelMembersRoute`가 그리는 `더보기`의 여행 관리 행과 나가기 흐름에 연결한다. `MainNavHost`의 타입 세이프 라우팅에 여행 ID를 전달하고 여행·계정 세션에 묶는다. [TravelCollaborationRoute.kt][code-more] · [MainNavHost.kt][code-nav] |
+| 진입·내비게이션 | `TravelPlanRoute`가 선택한 탭과 가계부 하위 화면을 보관하고 `TravelPlanScreen`이 `TravelPlanTabs` 아래에 가계부를 그린다. 가계부 ViewModel은 `MainNavHost`의 여행 상세 경로에서 여행·계정 세션에 묶는다. 미정산 안내는 `TravelMembersRoute`의 나가기 흐름에 연결한다. [TravelPlannerRoute.kt][code-trip-route] · [TravelPlanTabs.kt][code-tabs] · [TravelCollaborationRoute.kt][code-more] · [MainNavHost.kt][code-nav] |
 | 화면·입력 | `TravelPlannerPage`, `TravelBottomAction`, `TravelChoiceChip`, `TravelFormSheet`의 헤더·시트·칩·버튼과 `TravelVisitEditor`의 입력·충돌 알림 배치를 활용한다. 가계부 날짜에는 기존 `TravelDates`와 일차 표시를 사용한다. [화면 공용 코드][code-page] · [폼 시트][code-sheet] · [선택 칩][code-chips] · [방문 편집][code-editor] · [여행 모델][code-trip] |
 | 일정에서 고르기 | `TravelOverviewSheet`의 `PlatformTravelMap`, 일차별 마커·범례와 일차 그룹 목록을 활용한다. 지출에 장소를 연결할 때 방문 ID로 식별한다. 목록으로도 선택할 수 있게 해 지도 로딩 여부와 장소 선택을 분리한다. [TravelOverviewSheet.kt][code-overview] |
 | 삭제·되돌리기 | `TravelPlanScreen`의 `TravelVisitRow`, `TravelRemovedVisitRow`를 참고해 행 밀기와 원래 위치의 되돌리기를 구현한다. 삭제는 스크린리더의 별도 동작에서도 실행할 수 있어야 한다. [TravelPlanScreen.kt][code-list] |
@@ -103,7 +105,7 @@
 | 순서 | 브랜치 | 작업 단위 |
 | --- | --- | --- |
 | 1 | `develop-backend` | 여행 권한과 가계부 조회 계약, 환율·지출 저장, 수정 충돌 및 요청 중복 방지, 삭제·되돌리기를 구현한다. |
-| 2 | `develop-mobile` | 더보기 진입, 지출 목록·필터·오프라인 표시, 추가·수정·일정 선택·삭제 시트를 연결한다. 조회 형태를 맞춘 뒤 모바일 화면과 서버 구현을 병행할 수 있다. |
+| 2 | `develop-mobile` | 여행 상세의 가계부 탭, 지출 목록·필터·오프라인 표시, 추가·수정·일정 선택·삭제 시트를 연결한다. 조회 형태를 맞춘 뒤 모바일 화면과 서버 구현을 병행할 수 있다. |
 | 3 | `develop-backend` | 예산·통계 집계, 정산 차액·완료·취소, 나가기 확인에 필요한 미정산 금액을 제공한다. |
 | 4 | `develop-mobile` | 예산·통계·정산 화면과 미정산 여행 나가기 다이얼로그를 연결한다. |
 
@@ -113,7 +115,7 @@
 2. 두 멤버가 같은 지출을 수정해 충돌이 표시되고 내 입력이 남는지 확인한다. 정산 완료 후 지출이 변하면 차액만 표시되는지, 연결을 끊으면 마지막 확인 내역으로 전환되고 수정할 수 없는지 확인한다.
 
 [figma-states]: https://www.figma.com/design/0yWNBZYA5pNBRrHKjxr3gk/%EC%98%A4%EA%B5%AC%EB%A6%AC?node-id=1360-2502
-[figma-more]: https://www.figma.com/design/0yWNBZYA5pNBRrHKjxr3gk/%EC%98%A4%EA%B5%AC%EB%A6%AC?node-id=1360-170
+[figma-tabs]: https://www.figma.com/design/0yWNBZYA5pNBRrHKjxr3gk/%EC%98%A4%EA%B5%AC%EB%A6%AC?node-id=1371-2213
 [figma-ledger]: https://www.figma.com/design/0yWNBZYA5pNBRrHKjxr3gk/%EC%98%A4%EA%B5%AC%EB%A6%AC?node-id=1360-227
 [figma-expense]: https://www.figma.com/design/0yWNBZYA5pNBRrHKjxr3gk/%EC%98%A4%EA%B5%AC%EB%A6%AC?node-id=1360-5
 [figma-summary]: https://www.figma.com/design/0yWNBZYA5pNBRrHKjxr3gk/%EC%98%A4%EA%B5%AC%EB%A6%AC?node-id=1360-1730
@@ -122,6 +124,8 @@
 [figma-snackbars]: https://www.figma.com/design/0yWNBZYA5pNBRrHKjxr3gk/%EC%98%A4%EA%B5%AC%EB%A6%AC?node-id=1360-2348
 [figma-icons]: https://www.figma.com/design/0yWNBZYA5pNBRrHKjxr3gk/%EC%98%A4%EA%B5%AC%EB%A6%AC?node-id=1360-2404
 
+[code-trip-route]: ../composeApp/src/commonMain/kotlin/com/bigong/oguri/feature/travelplanner/ui/TravelPlannerRoute.kt
+[code-tabs]: ../composeApp/src/commonMain/kotlin/com/bigong/oguri/feature/travelplanner/ui/component/TravelPlanTabs.kt
 [code-more]: ../composeApp/src/commonMain/kotlin/com/bigong/oguri/feature/travelplanner/ui/TravelCollaborationRoute.kt
 [code-nav]: ../composeApp/src/commonMain/kotlin/com/bigong/oguri/core/navigation/MainNavHost.kt
 [code-page]: ../composeApp/src/commonMain/kotlin/com/bigong/oguri/feature/travelplanner/ui/component/TravelPlannerComponents.kt
