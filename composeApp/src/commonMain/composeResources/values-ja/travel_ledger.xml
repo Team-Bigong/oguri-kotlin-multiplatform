@@ -11,6 +11,7 @@
     <string name="ledger_add">支出を追加</string>
     <string name="ledger_edit">支出を編集</string>
     <string name="ledger_delete">支出を削除</string>
+    <string name="ledger_delete_failed">削除できませんでした</string>
     <string name="ledger_delete_title">この支出を削除しますか？</string>
     <string name="ledger_delete_description">%1$s · %2$s</string>
     <string name="ledger_undo_row">「%1$s」を削除しました</string>
@@ -30,6 +31,7 @@
     <string name="ledger_description">内容</string>
     <string name="ledger_description_hint">何に使いましたか？</string>
     <string name="ledger_from_itinerary">旅程から選ぶ</string>
+    <string name="ledger_category_required">カテゴリを選んでください</string>
     <string name="ledger_places">%1$dか所</string>
     <string name="ledger_no_places">旅程に追加した場所がありません</string>
     <string name="ledger_direct_input">手入力する</string>

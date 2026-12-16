@@ -303,8 +303,13 @@ internal class TravelLedgerViewModel(
         val change = command.change
         val deleted = exception.failure == TravelLedgerFailure.EXPENSE_DELETED
         val expired = exception.failure == TravelLedgerFailure.UNDO_UNAVAILABLE
-        val editConflict = (change as? TravelLedgerChange.Edit)?.let { edit ->
-            exception.latest?.expenses?.firstOrNull { it.id == edit.id }
+        val changedExpenseId = when (change) {
+            is TravelLedgerChange.Edit -> change.id
+            is TravelLedgerChange.Delete -> change.id
+            else -> null
+        }
+        val expenseConflict = changedExpenseId?.let { id ->
+            exception.latest?.expenses?.firstOrNull { it.id == id }
         }.takeIf { exception.failure == TravelLedgerFailure.CONFLICT }
         val editor = state.value.editor
         val editorAction = editor != null && (
@@ -316,7 +321,11 @@ internal class TravelLedgerViewModel(
                 ledger = exception.latest ?: current.ledger,
                 pending = command.takeIf { exception.failure == TravelLedgerFailure.CONNECTION },
                 editor = if (deleted && editorAction) null else current.editor?.let {
-                    if (editorAction) it.copy(failure = exception.failure, conflict = editConflict) else it
+                    if (editorAction) it.copy(
+                        failure = exception.failure,
+                        deleteFailed = change is TravelLedgerChange.Delete,
+                        conflict = expenseConflict,
+                    ) else it
                 },
                 undo = if (expired && change is TravelLedgerChange.Restore) current.undo.filterNot { it.expense.id == change.id } else current.undo,
             )

@@ -4,6 +4,7 @@ import com.bigong.oguri.domain.model.*
 import com.bigong.oguri.domain.repository.*
 import com.bigong.oguri.feature.travelplanner.ui.ledger.TravelLedgerViewModel
 import com.bigong.oguri.feature.travelplanner.ui.ledger.model.acceptsLedgerAmount
+import com.bigong.oguri.feature.travelplanner.ui.ledger.model.dayOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -134,6 +135,42 @@ class TravelManagementAccessTest {
         advanceUntilIdle()
         assertEquals(2L, viewModel.state.value.ledger?.revision)
         assertNull(viewModel.state.value.failure)
+    }
+
+    @Test
+    fun failedDeletionIsNotPresentedAsAFailedSaveAndConflictsShowTheLatestExpense() = runTest {
+        val repository = ManagementLedger()
+        val viewModel = TravelLedgerViewModel(repository, ManagementPlans(), UnusedLedgerPlaces())
+        val expense = repository.initial.expenses.single()
+        viewModel.refresh("plan")
+        viewModel.openExpense("plan", expense, null)
+        repository.failure = TravelLedgerException(TravelLedgerFailure.INVALID)
+        viewModel.deleteExpense("plan", expense)
+        advanceUntilIdle()
+        assertEquals(true, viewModel.state.value.editor?.deleteFailed)
+
+        val latest = expense.copy(revision = 2, description = "Other edit")
+        repository.failure = TravelLedgerException(
+            TravelLedgerFailure.CONFLICT, repository.initial.copy(revision = 2, expenses = listOf(latest)),
+        )
+        viewModel.deleteExpense("plan", expense)
+        advanceUntilIdle()
+        assertEquals(latest, viewModel.state.value.editor?.conflict)
+
+        viewModel.useSavedExpense("plan")
+        repository.failure = TravelLedgerException(TravelLedgerFailure.INVALID)
+        viewModel.saveExpense("plan")
+        advanceUntilIdle()
+        assertEquals(false, viewModel.state.value.editor?.deleteFailed)
+    }
+
+    @Test
+    fun expenseDatesOutsideAChangedTripStayOnTheCorrectSide() {
+        val ledger = ManagementLedger().initial
+        assertEquals(TravelLedgerDayKind.BEFORE_TRIP, ledger.dayOf(null).kind)
+        assertEquals(TravelLedgerDayKind.BEFORE_TRIP, ledger.dayOf("2027-03-31").kind)
+        assertEquals(1, ledger.dayOf("2027-04-01").dayNumber)
+        assertEquals(TravelLedgerDayKind.AFTER_TRIP, ledger.dayOf("2027-04-02").kind)
     }
 
     @Test

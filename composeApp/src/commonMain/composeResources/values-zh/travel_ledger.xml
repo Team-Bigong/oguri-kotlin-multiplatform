@@ -11,6 +11,7 @@
     <string name="ledger_add">添加支出</string>
     <string name="ledger_edit">编辑支出</string>
     <string name="ledger_delete">删除支出</string>
+    <string name="ledger_delete_failed">删除失败</string>
     <string name="ledger_delete_title">要删除这笔支出吗？</string>
     <string name="ledger_delete_description">%1$s · %2$s</string>
     <string name="ledger_undo_row">已删除「%1$s」</string>
@@ -30,6 +31,7 @@
     <string name="ledger_description">说明</string>
     <string name="ledger_description_hint">这笔钱花在哪里了？</string>
     <string name="ledger_from_itinerary">从行程中选择</string>
+    <string name="ledger_category_required">请选择类别</string>
     <string name="ledger_places">%1$d 个地点</string>
     <string name="ledger_no_places">行程中还没有地点</string>
     <string name="ledger_direct_input">手动输入</string>

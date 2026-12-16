@@ -88,13 +88,20 @@ internal fun TravelExpenseSheet(
                     }
                 }
                 editor.failure != null || state.pending != null && !state.saving -> TravelIssueCard(
-                    title = stringResource(if (editor.failure == TravelLedgerFailure.RATE_UNAVAILABLE) Res.string.ledger_rate_failed else Res.string.travel_save_failed_label),
+                    title = stringResource(
+                        when {
+                            editor.deleteFailed -> Res.string.ledger_delete_failed
+                            editor.failure == TravelLedgerFailure.RATE_UNAVAILABLE -> Res.string.ledger_rate_failed
+                            else -> Res.string.travel_save_failed_label
+                        },
+                    ),
                     description = stringResource(Res.string.ledger_keep_input),
                     onRetry = {
                         when {
                             state.offline -> actions.retryLoad()
                             state.pending != null -> actions.retryPending()
                             editor.failure == TravelLedgerFailure.RATE_UNAVAILABLE -> actions.retryRate()
+                            editor.deleteFailed && editor.base != null -> actions.deleteExpense(editor.base)
                             else -> actions.saveExpense(false)
                         }
                     }.takeUnless { state.saving },
@@ -126,11 +133,16 @@ internal fun TravelExpenseSheet(
                         )
                     }
                 }
+                if (editor.needsCategory) {
+                    Text(
+                        stringResource(Res.string.ledger_category_required),
+                        style = OguriTheme.typography.caption, color = OguriTheme.colors.orange,
+                    )
+                }
             }
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 LedgerMuted(stringResource(Res.string.ledger_date))
-                val day = ledger.filterDays().firstOrNull { it.date == draft.date }
-                    ?: TravelLedgerDay(TravelLedgerDayKind.AFTER_TRIP, draft.date)
+                val day = ledger.dayOf(draft.date)
                 LedgerCard(Modifier.fillMaxWidth().noRippleClickable(onClick = { picker = ExpensePicker.DATE }, enabled = !frozen)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(ledgerDayLabel(day), Modifier.weight(1f), style = OguriTheme.typography.bodyMedium)
@@ -224,7 +236,7 @@ internal fun TravelExpenseSheet(
             if (currency != null) actions.currency(currency)
             picker = null
         }
-        ExpensePicker.DATE -> ExpenseDatePicker(ledger, draft.date, onClose = { picker = null }) { day ->
+        ExpensePicker.DATE -> ExpenseDatePicker(ledger, ledger.dayOf(draft.date), onClose = { picker = null }) { day ->
             actions.updateDraft { it.copy(date = day.date) }
             picker = null
         }
@@ -309,11 +321,11 @@ private fun CurrencyPicker(editor: ExpenseEditor, choose: (String?) -> Unit) {
 }
 
 @Composable
-private fun ExpenseDatePicker(ledger: TravelLedger, selected: String?, onClose: () -> Unit, choose: (TravelLedgerDay) -> Unit) {
+private fun ExpenseDatePicker(ledger: TravelLedger, selected: TravelLedgerDay, onClose: () -> Unit, choose: (TravelLedgerDay) -> Unit) {
     LedgerSheet(stringResource(Res.string.ledger_date), onClose, expanded = false) {
         LazyColumn(Modifier.heightIn(max = 420.dp).padding(horizontal = 12.dp)) {
             items(ledger.filterDays().filter { it.kind != TravelLedgerDayKind.AFTER_TRIP }, key = { it.date.orEmpty() }) { day ->
-                LedgerPickerRow(ledgerDayLabel(day), selected == day.date, onClick = { choose(day) })
+                LedgerPickerRow(ledgerDayLabel(day), selected == day, onClick = { choose(day) })
             }
         }
     }

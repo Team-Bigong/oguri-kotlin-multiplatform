@@ -11,6 +11,7 @@
     <string name="ledger_add">지출 추가</string>
     <string name="ledger_edit">지출 수정</string>
     <string name="ledger_delete">지출 삭제</string>
+    <string name="ledger_delete_failed">삭제하지 못했어요</string>
     <string name="ledger_delete_title">이 지출을 삭제할까요?</string>
     <string name="ledger_delete_description">%1$s · %2$s</string>
     <string name="ledger_undo_row">%1$s 지출을 삭제했어요</string>
@@ -30,6 +31,7 @@
     <string name="ledger_description">내용</string>
     <string name="ledger_description_hint">어디에 썼나요?</string>
     <string name="ledger_from_itinerary">일정에서 고르기</string>
+    <string name="ledger_category_required">카테고리를 골라 주세요</string>
     <string name="ledger_places">장소 %1$d곳</string>
     <string name="ledger_no_places">일정에 추가한 장소가 없어요</string>
     <string name="ledger_direct_input">직접 입력</string>
