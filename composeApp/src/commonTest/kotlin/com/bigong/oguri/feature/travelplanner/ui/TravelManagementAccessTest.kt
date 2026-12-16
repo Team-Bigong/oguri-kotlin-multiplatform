@@ -2,10 +2,12 @@ package com.bigong.oguri.feature.travelplanner.ui
 
 import com.bigong.oguri.domain.model.*
 import com.bigong.oguri.domain.repository.*
+import com.bigong.oguri.feature.travelplanner.ui.ledger.TravelLedgerViewModel
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.*
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
@@ -17,6 +19,62 @@ class TravelManagementAccessTest {
     @BeforeTest fun prepare() = Dispatchers.setMain(StandardTestDispatcher())
 
     @AfterTest fun reset() = Dispatchers.resetMain()
+
+    @Test
+    fun ledgerEditRetriesTheSameCommandThenRebasesAnExplicitOverwrite() = runTest {
+        val repository = ManagementLedger()
+        val viewModel = TravelLedgerViewModel(repository, ManagementPlans(), UnusedLedgerPlaces())
+        viewModel.refresh("plan")
+        viewModel.openExpense("plan", repository.initial.expenses.single(), null)
+        viewModel.updateDraft { it.copy(description = "My edit") }
+        repository.failure = TravelLedgerException(TravelLedgerFailure.CONNECTION)
+        viewModel.saveExpense("plan")
+        advanceUntilIdle()
+        val ambiguous = repository.commands.single()
+        val updatedExpense = repository.initial.expenses.single().copy(revision = 2, description = "Other edit")
+        repository.failure = TravelLedgerException(
+            TravelLedgerFailure.CONFLICT,
+            repository.initial.copy(revision = 2, expenses = listOf(updatedExpense)),
+        )
+        viewModel.retryPending("plan")
+        advanceUntilIdle()
+        assertEquals(ambiguous, repository.commands.last())
+        assertEquals(updatedExpense, viewModel.state.value.editor?.conflict)
+        assertEquals("My edit", viewModel.state.value.editor?.draft?.description)
+
+        repository.failure = TravelLedgerException(TravelLedgerFailure.INVALID)
+        viewModel.saveExpense("plan", replace = true)
+        advanceUntilIdle()
+        assertEquals(2L, (repository.commands.last().change as TravelLedgerChange.Edit).revision)
+        viewModel.saveExpense("plan")
+        advanceUntilIdle()
+        val retry = repository.commands.last().change as TravelLedgerChange.Edit
+        assertEquals(2L, retry.revision)
+        assertEquals("My edit", retry.expense.description)
+    }
+
+    @Test
+    fun ledgerAccessRevocationDiscardsARefreshAlreadyInFlight() = runTest {
+        val repository = ManagementLedger()
+        val viewModel = TravelLedgerViewModel(repository, ManagementPlans(), UnusedLedgerPlaces())
+        viewModel.refresh("plan")
+        viewModel.openExpense("plan", null, null)
+
+        val response = CompletableDeferred<TravelLedger>()
+        repository.loadSnapshot = { response.await() }
+        launch { viewModel.refresh("plan") }
+        runCurrent()
+        repository.rateFailure = TravelLedgerException(TravelLedgerFailure.UNAVAILABLE)
+        viewModel.chooseCurrency("plan", "USD")
+        runCurrent()
+        assertNull(viewModel.state.value.ledger)
+
+        response.complete(repository.initial)
+        advanceUntilIdle()
+        assertNull(viewModel.state.value.ledger)
+        assertNull(viewModel.state.value.editor)
+        assertEquals(TravelLedgerFailure.UNAVAILABLE, viewModel.state.value.failure)
+    }
 
     @Test
     fun existingMembershipOpensThePlanWithoutJoiningOrShowingAPreview() = runTest {
@@ -382,4 +440,43 @@ private class ManagementReminders : TravelReminderRepository {
     ): Unit = error("Unused")
 
     override suspend fun open(reminderId: String): String = error("Unused")
+}
+
+private class ManagementLedger : TravelLedgerRepository {
+    private val day = TravelLedgerDay(TravelLedgerDayKind.TRIP_DAY, "2027-04-01", 1)
+    private val rate = TravelLedgerRate("KRW", 0, "1")
+    private val statistics = TravelLedgerStatistics(100, 100, 1, emptyList(), listOf(TravelLedgerDayTotal(day, 100, 1)))
+    val initial = TravelLedger(
+        1, "2027-04-01", "2027-04-01", "Asia/Seoul", "owner",
+        listOf(TravelLedgerMember("owner", "Owner", true)),
+        listOf(TravelExpense("expense", 1, "Dinner", TravelExpenseCategory.RESTAURANT, day.date, day, null,
+            "owner", listOf("owner"), true, 100, rate, 100)),
+        100, TravelLedgerBudget(includedSpentKrw = 100, exceededKrw = 0), statistics, statistics,
+        TravelLedgerSettlement(0, memberBalances = emptyList(), outstandingTransfers = emptyList(), completedTransfers = emptyList()),
+    )
+    val commands = mutableListOf<TravelLedgerCommand>()
+    var failure: TravelLedgerException? = null
+
+    var loadSnapshot: suspend () -> TravelLedger = { initial }
+    var rateFailure: TravelLedgerException? = null
+
+    override suspend fun load(planId: String): TravelLedger = loadSnapshot()
+    override suspend fun cached(planId: String): TravelLedger? = null
+    override suspend fun rate(planId: String, currency: String): TravelLedgerRate = rateFailure?.let { throw it } ?: rate
+    override suspend fun pending(planId: String): TravelLedgerCommand? = null
+    override suspend fun forget(planId: String) = Unit
+    override suspend fun leavePreview(planId: String): TravelLedgerLeavePreview = error("Unused")
+    override suspend fun change(planId: String, command: TravelLedgerCommand): TravelLedgerMutation {
+        commands += command
+        failure?.let { throw it }
+        error("Unexpected successful write")
+    }
+}
+
+private class UnusedLedgerPlaces : TravelPlaceRepository {
+    override suspend fun cities(query: String, language: String): List<TravelCitySuggestion> = error("Unused")
+    override suspend fun cityTimeZone(placeId: String): String? = error("Unused")
+    override suspend fun search(planId: String, query: String, language: String): List<TravelPlace> = error("Unused")
+    override suspend fun forPlan(planId: String, language: String, placeIds: List<String>): TravelDayPlaces = error("Unused")
+    override suspend fun forDay(planId: String, dayNumber: Int, language: String): TravelDayPlaces = error("Unused")
 }

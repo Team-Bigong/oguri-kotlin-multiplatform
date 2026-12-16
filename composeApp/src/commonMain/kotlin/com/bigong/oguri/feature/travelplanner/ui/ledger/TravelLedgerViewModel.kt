@@ -208,8 +208,9 @@ internal class TravelLedgerViewModel(
         val editor = state.value.editor ?: return
         val base = if (replace) editor.conflict ?: return else editor.base
         if (!replace && editor.conflict != null) return
-        if (replace && base?.rate?.currencyCode == editor.draft.currency && base.rate != editor.rate) {
-            mutableState.update { it.copy(editor = editor.copy(base = base, conflict = null, failure = null, rate = base.rate)) }
+        if (replace && base != null) {
+            val rate = base.rate.takeIf { it.currencyCode == editor.draft.currency } ?: editor.rate
+            mutableState.update { it.copy(editor = editor.copy(base = base, conflict = null, failure = null, rate = rate)) }
         }
         val input = state.value.editor?.let { it.draft.input(it.rate) } ?: return
         submit(planId, if (base == null) TravelLedgerChange.Add(input) else TravelLedgerChange.Edit(base.id, base.revision, input))
@@ -242,17 +243,17 @@ internal class TravelLedgerViewModel(
     }
 
     private fun execute(planId: String, command: TravelLedgerCommand) {
-        generation++
+        val writeGeneration = ++generation
         val previous = state.value
         mutableState.update { it.copy(saving = true, loading = false, pending = command, editor = it.editor?.copy(failure = null)) }
         viewModelScope.launch {
             try {
                 val result = repository.change(planId, command)
-                applySuccess(command, result, previous)
+                if (generation == writeGeneration) applySuccess(command, result, previous)
             } catch (exception: TravelLedgerException) {
-                applyFailure(command, exception)
+                if (generation == writeGeneration) applyFailure(command, exception)
             } finally {
-                mutableState.update { it.copy(saving = false) }
+                if (generation == writeGeneration) mutableState.update { it.copy(saving = false) }
             }
         }
     }
@@ -328,6 +329,8 @@ internal class TravelLedgerViewModel(
     }
 
     private fun clearAccess() {
+        generation++
+        rateJob?.cancel()
         itineraryJob?.cancel()
         mutableState.value = TravelLedgerUiState(loading = false, failure = TravelLedgerFailure.UNAVAILABLE)
     }
