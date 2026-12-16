@@ -311,6 +311,74 @@ class TravelHttpIntegrationTest {
         assertEquals(1, changed)
     }
 
+    @Test
+    fun `가계부가 지출 복구와 완료 후 정산 차액을 HTTP로 반환한다`() {
+        val owner = memberToken()
+        val member = memberToken()
+        val day = LocalDate.of(2027, 4, 1)
+        val creation = CreateTravelPlanRequest(UUID.randomUUID(), "Fukuoka", "Asia/Tokyo", "Ledger", day, day.plusDays(1), null)
+        val trip = "/trips/${request("POST", "/trips", 200, owner, creation).path("id").asText()}"
+        val ledger = "$trip/ledger"
+        request("GET", ledger, 401)
+        request("GET", ledger, 404, member)
+        val invite = request("POST", "$trip/invites", 200, owner).path("token").asText()
+        request("POST", "/trip-invites/join", 200, member, mapOf("token" to invite))
+        val initial = request("GET", ledger, 200, owner)
+        val ownerId = initial.path("currentMemberId").asText()
+        val memberId = initial.path("members").first { it.path("id").asText() != ownerId }.path("id").asText()
+        assertTrue(initial.path("budget").path("limitKrw").isNull)
+        request("PUT", "$ledger/budget", 200, owner, mapOf("requestId" to UUID.randomUUID(), "expectedRevision" to 0, "amountKrw" to 90))
+        val expense = mapOf(
+            "description" to "Dinner", "category" to "RESTAURANT", "date" to day, "payerId" to ownerId,
+            "participantIds" to listOf(ownerId, memberId), "amountMinor" to 100, "currencyCode" to "KRW",
+            "includedInBudget" to true,
+        )
+        val add = mapOf("requestId" to UUID.randomUUID(), "expense" to expense)
+        val created = request("POST", "$ledger/expenses", 200, owner, add)
+        val expenseId = created.path("affectedId").asText()
+        val saved = created.path("ledger")
+        val expenseRevision = saved.path("expenses").single().path("revision").asLong()
+        assertTrue(created.path("budgetExceeded").asBoolean())
+        assertTrue(request("POST", "$ledger/expenses", 200, owner, add).path("replayed").asBoolean())
+        val transfer = mapOf(
+            "requestId" to UUID.randomUUID(), "expectedRevision" to saved.path("revision").asLong(),
+            "payerId" to memberId, "recipientId" to ownerId, "amountKrw" to 50,
+        )
+        val completed = request("POST", "$ledger/settlements", 200, member, transfer)
+        assertTrue(completed.path("ledger").path("settlement").path("outstandingTransfers").isEmpty)
+        val edit = mapOf(
+            "requestId" to UUID.randomUUID(), "expectedRevision" to expenseRevision,
+            "expense" to (expense + mapOf("amountMinor" to 120, "includedInBudget" to false)),
+        )
+        val changed = request("PUT", "$ledger/expenses/$expenseId", 200, member, edit).path("ledger")
+        assertEquals(120, changed.path("totalSpentKrw").asInt())
+        assertEquals(0, changed.path("budget").path("includedSpentKrw").asInt())
+        assertEquals(10, request("GET", "$ledger/leave-preview", 200, member).path("payableKrw").asInt())
+        val conflict = request("PUT", "$ledger/expenses/$expenseId", 409, owner, edit)
+        assertEquals("LEDGER_EXPENSE_CHANGED", conflict.path("code").asText())
+        assertEquals(ownerId, conflict.path("ledger").path("currentMemberId").asText())
+        assertEquals(changed.path("revision"), conflict.path("ledger").path("revision"))
+        assertEquals(changed.path("expenses"), conflict.path("ledger").path("expenses"))
+        val deleteId = UUID.randomUUID()
+        val deletion = mapOf("requestId" to deleteId, "expectedRevision" to changed.path("expenses").single().path("revision").asLong())
+        val gone = request("POST", "$ledger/expenses/$expenseId/delete", 200, member, deletion).path("ledger")
+        assertTrue(gone.path("expenses").isEmpty)
+        val restore = mapOf("requestId" to UUID.randomUUID(), "deleteRequestId" to deleteId)
+        request("POST", "$ledger/expenses/$expenseId/restore", 409, owner, restore)
+        val restored = request("POST", "$ledger/expenses/$expenseId/restore", 200, member, restore).path("ledger")
+        assertEquals(expenseId, restored.path("expenses").single().path("id").asText())
+        val settlementId = completed.path("affectedId").asText()
+        val cancel = mapOf("requestId" to UUID.randomUUID(), "expectedRevision" to restored.path("revision").asLong())
+        val reopened = request("POST", "$ledger/settlements/$settlementId/cancel", 200, member, cancel).path("ledger")
+        assertEquals(60, reopened.path("settlement").path("outstandingTransfers").single().path("amountKrw").asInt())
+        val remove = mapOf("requestId" to UUID.randomUUID(), "expectedRevision" to reopened.path("revision").asLong())
+        val noBudget = request("POST", "$ledger/budget/remove", 200, owner, remove).path("ledger")
+        assertTrue(noBudget.path("budget").path("limitKrw").isNull)
+        assertEquals(120, noBudget.path("tripStatistics").path("totalKrw").asInt())
+        request("DELETE", "$trip/membership", 204, member)
+        request("GET", ledger, 404, member)
+    }
+
     private fun memberToken(): String {
         val id = "http-test-${UUID.randomUUID()}"
         JdbcClient.create(dataSource).sql("INSERT INTO members (id) VALUES (:id)").param("id", id).update()
