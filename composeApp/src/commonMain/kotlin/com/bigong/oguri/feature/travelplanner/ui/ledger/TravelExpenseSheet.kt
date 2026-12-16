@@ -11,9 +11,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.bigong.oguri.core.designsystem.OguriTheme
@@ -64,7 +67,16 @@ internal fun TravelExpenseSheet(
         onClose = close,
         canSwipeClose = !editor.dirty && state.pending == null,
         busy = state.saving,
+        containsInput = true,
     ) {
+        val focus = LocalFocusManager.current
+        val keyboard = LocalSoftwareKeyboardController.current
+        val keyboardVisible = ledgerKeyboardVisible()
+        fun openPicker(target: ExpensePicker) {
+            focus.clearFocus()
+            keyboard?.hide()
+            picker = target
+        }
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -107,18 +119,19 @@ internal fun TravelExpenseSheet(
                     }.takeUnless { state.saving },
                 )
             }
-            ExpenseAmountField(editor, !frozen, { amount -> actions.updateDraft { it.copy(amount = amount) } }, { picker = ExpensePicker.CURRENCY }, actions.retryRate)
+            ExpenseAmountField(editor, !frozen, { amount -> actions.updateDraft { it.copy(amount = amount) } }, { openPicker(ExpensePicker.CURRENCY) }, actions.retryRate)
             OutlinedTextField(
                 value = draft.description,
                 onValueChange = { description -> actions.updateDraft { it.copy(description = description.take(150)) } },
                 modifier = Modifier.fillMaxWidth(),
                 enabled = !frozen,
                 singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 label = { Text(stringResource(Res.string.ledger_description)) },
                 placeholder = { Text(stringResource(Res.string.ledger_description_hint)) },
                 trailingIcon = {
                     TravelTextButton(
-                        onClick = { picker = ExpensePicker.ITINERARY; actions.loadItinerary() },
+                        onClick = { openPicker(ExpensePicker.ITINERARY); actions.loadItinerary() },
                         enabled = !frozen,
                     ) { Text(stringResource(Res.string.ledger_from_itinerary), style = OguriTheme.typography.caption) }
                 },
@@ -143,7 +156,7 @@ internal fun TravelExpenseSheet(
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 LedgerMuted(stringResource(Res.string.ledger_date))
                 val day = ledger.dayOf(draft.date)
-                LedgerCard(Modifier.fillMaxWidth().noRippleClickable(onClick = { picker = ExpensePicker.DATE }, enabled = !frozen)) {
+                LedgerCard(Modifier.fillMaxWidth().noRippleClickable(onClick = { openPicker(ExpensePicker.DATE) }, enabled = !frozen)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(ledgerDayLabel(day), Modifier.weight(1f), style = OguriTheme.typography.bodyMedium)
                         Icon(painterResource(Res.drawable.ic_travel_chevron_down), null, Modifier.size(16.dp))
@@ -194,7 +207,8 @@ internal fun TravelExpenseSheet(
                 }
             }
         }
-        if (editor.base != null) {
+        val showDelete = editor.base != null && !keyboardVisible
+        if (showDelete) {
             HorizontalDivider(color = OguriTheme.colors.borderSubtle)
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 TravelTextButton(onClick = { deleteConfirmation = true }, enabled = !frozen && editor.conflict == null) {
@@ -205,7 +219,9 @@ internal fun TravelExpenseSheet(
         TravelBottomAction(
             enabled = !frozen && editor.canSave && editor.conflict == null,
             onClick = { actions.saveExpense(false) },
-            showDivider = editor.base == null,
+            showDivider = !showDelete,
+            topPadding = if (keyboardVisible) 8.dp else 12.dp,
+            bottomPadding = if (keyboardVisible) 8.dp else 20.dp,
         ) { Text(stringResource(if (state.saving) Res.string.ledger_saving else Res.string.ledger_save)) }
     }
     if (discardConfirmation) {
@@ -269,7 +285,10 @@ private fun ExpenseAmountField(
             placeholder = { Text("0") },
             textStyle = OguriTheme.typography.cardTitle,
             visualTransformation = LedgerAmountGrouping,
-            keyboardOptions = KeyboardOptions(keyboardType = if (amountScale == 0) KeyboardType.Number else KeyboardType.Decimal),
+            keyboardOptions = KeyboardOptions(
+                keyboardType = if (amountScale == 0) KeyboardType.Number else KeyboardType.Decimal,
+                imeAction = ImeAction.Done,
+            ),
             trailingIcon = {
                 TravelTextButton(onClick = onCurrency, enabled = enabled) {
                     Text(stringResource(Res.string.ledger_currency_choice, ledgerCurrencyName(draft.currency), draft.currency))

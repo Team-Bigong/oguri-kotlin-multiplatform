@@ -15,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.bigong.oguri.core.designsystem.OguriTheme
@@ -107,7 +108,15 @@ internal fun LedgerBudgetSheet(ledger: TravelLedger, state: TravelLedgerUiState,
     LaunchedEffect(state.saving, state.pending, ledger.revision) {
         if (!state.saving && state.pending == null && submitted && ledger.revision > revision && ledger.budget.limitKrw == target) close()
     }
-    LedgerSheet(stringResource(Res.string.ledger_budget_set), close, expanded = false, busy = state.saving) {
+    LedgerSheet(
+        title = stringResource(Res.string.ledger_budget_set),
+        onClose = close,
+        expanded = false,
+        busy = state.saving,
+        containsInput = true,
+    ) {
+        val keyboardVisible = ledgerKeyboardVisible()
+        val showRemove = ledger.budget.limitKrw != null && !keyboardVisible
         Column(
             Modifier.fillMaxWidth().heightIn(max = 320.dp).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -132,7 +141,7 @@ internal fun LedgerBudgetSheet(ledger: TravelLedger, state: TravelLedgerUiState,
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text(stringResource(Res.string.ledger_budget_total)) },
                 visualTransformation = LedgerAmountGrouping,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                 textStyle = OguriTheme.typography.cardTitle,
                 singleLine = true,
                 enabled = state.canWrite,
@@ -141,7 +150,7 @@ internal fun LedgerBudgetSheet(ledger: TravelLedger, state: TravelLedgerUiState,
                 LedgerMuted(stringResource(Res.string.ledger_per_person, ledgerWon(value / ledger.activeMembers.size)))
             }
         }
-        if (ledger.budget.limitKrw != null) {
+        if (showRemove) {
             HorizontalDivider(color = OguriTheme.colors.borderSubtle)
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 TravelTextButton(onClick = { revision = ledger.revision; confirmRemove = true }, enabled = state.canWrite) {
@@ -159,7 +168,9 @@ internal fun LedgerBudgetSheet(ledger: TravelLedger, state: TravelLedgerUiState,
                     actions.saveBudget(revision, value)
                 }
             },
-            showDivider = ledger.budget.limitKrw == null,
+            showDivider = !showRemove,
+            topPadding = if (keyboardVisible) 8.dp else 12.dp,
+            bottomPadding = if (keyboardVisible) 8.dp else 20.dp,
         ) { Text(stringResource(if (state.saving) Res.string.ledger_saving else Res.string.ledger_save)) }
     }
     if (confirmRemove) {
