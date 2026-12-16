@@ -268,6 +268,24 @@ server/src/main/kotlin/com/bigong/oguri
 - `/api/v1/trip-invites/{preview,join}`은 초대 토큰을 요청 본문에서 받아 각각 미리보기·참여를 처리한다. 미리보기는 비회원도 가능하며, 참여는 회원 전용이다.
 - `/api/v1/travel-places/cities`는 도시 검색과 시간대 확인을 제공한다. 전체 API와 기존 알림 경로는 [구현 가이드](../plan/TRAVEL_PLANNER_IMPLEMENTATION.md)에 있다.
 
+### 여행 가계부 API
+
+아래 경로는 `/api/v1/trips/{tripId}/ledger` 기준이다. 여행 소유자와 현재 멤버가 조회·지출·예산을 관리한다. 정산 완료와 취소는 보내는 사람이나 받는 사람이 한다.
+
+| 메서드와 경로 | 요청과 결과 |
+| --- | --- |
+| `GET` 기본 경로 | 가계부 버전, 여행 기간·시간대, 멤버, 지출, 예산, 전체·여행 중 통계, 정산 상태를 반환한다. |
+| `GET /rates/{currencyCode}` | 통화별 최소 단위 자릿수, 원화 환율과 고시 시각을 반환한다. 원화에는 환율 1을 적용한다. |
+| `POST /expenses`, `PUT /expenses/{expenseId}` | `requestId`와 `expense`를 받는다. 수정은 지출의 `expectedRevision`을 추가한다. `amountMinor`는 원통화 최소 단위 정수다. `date`가 null이면 여행 전 지출이다. |
+| `POST /expenses/{expenseId}/delete`, `POST /expenses/{expenseId}/restore` | 삭제에는 지출 버전, 복구에는 원래 `deleteRequestId`를 보낸다. 삭제한 멤버는 10분 동안 같은 위치에 복구할 수 있다. |
+| `PUT /budget`, `POST /budget/remove` | 가계부의 `expectedRevision`을 받는다. 설정에는 `amountKrw`를 추가한다. |
+| `POST /settlements`, `POST /settlements/{settlementId}/cancel` | 가계부의 `expectedRevision`을 받는다. 완료에는 `payerId`, `recipientId`, `amountKrw`를 추가한다. |
+| `GET /leave-preview` | 여행을 나가기 전에 현재 멤버의 미정산 받을 돈·보낼 돈을 반환한다. 확인 뒤 기존 `DELETE /trips/{tripId}/membership` 요청을 보낸다. |
+
+변경 요청에는 모두 UUID `requestId`를 보낸다. 성공 응답의 `ledger`는 서버 확정 상태다. 응답을 받지 못했으면 같은 요청 ID와 본문을 보내며, 서버는 재적용 없이 `replayed`로 응답한다. 지출을 저장하며 예산 이내에서 초과로 바뀌면 `budgetExceeded`가 표시된다. 수정 또는 정산 버전이 충돌하면 `409` 응답의 `code`와 최신 `ledger`를 사용한다. 환율을 가져오지 못한 외화 신규 지출이나 통화 변경은 `503 LEDGER_RATE_UNAVAILABLE`을 반환한다.
+
+원화 환산은 원 단위 반올림을 한 뒤 저장하고 같은 통화로 수정할 때는 저장된 환율을 사용한다. 분담의 원 단위 나머지는 멤버 ID 순으로 배정한다. 하루 평균은 지출이 기록된 날짜를 기준으로 하며, `여행 전`은 하나의 그룹으로 센다. 여행 기간을 줄인 뒤 종료일 밖에 남은 지출은 전체 통계에 포함한다. 정산은 멤버별 순액을 바탕으로 보내는 사람과 받는 사람의 조합별로 완료한다. 나간 멤버의 지출과 정산 금액은 여행 기록으로 집계하며 현재 멤버십이 없는 사람의 닉네임을 조회 응답에 포함하지 않는다.
+
 ### Admin API
 
 - Prefix: `/api/admin/v1`

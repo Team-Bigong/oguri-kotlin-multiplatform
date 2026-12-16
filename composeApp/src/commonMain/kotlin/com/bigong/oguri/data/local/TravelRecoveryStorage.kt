@@ -4,4 +4,6 @@ interface TravelRecoveryStorage {
     fun <Result> access(block: (String?, (String?) -> Unit) -> Result): Result
 }
 
-expect fun travelRecoveryStorage(): TravelRecoveryStorage
+internal enum class TravelRecoveryFile { PLAN, LEDGER }
+
+internal expect fun travelRecoveryStorage(file: TravelRecoveryFile = TravelRecoveryFile.PLAN): TravelRecoveryStorage

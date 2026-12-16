@@ -153,6 +153,7 @@ internal fun TravelDetailsDialog(
             dates != null &&
             timeZone != null
     TravelFullScreenForm(
+        resizeForKeyboard = citySearch == null,
         embedded = true,
         modifier = if (showEditor) Modifier.dismissKeyboardOnOutsideTouch() else Modifier,
         shape = RoundedCornerShape(8.dp),

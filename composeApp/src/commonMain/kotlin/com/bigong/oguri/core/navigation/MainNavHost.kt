@@ -55,6 +55,7 @@ import com.bigong.oguri.feature.travelplanner.ui.CreateTravelPlanRoute
 import com.bigong.oguri.feature.travelplanner.ui.TravelHomeGuide
 import com.bigong.oguri.feature.travelplanner.ui.TravelInviteRoute
 import com.bigong.oguri.feature.travelplanner.ui.TravelMembersRoute
+import com.bigong.oguri.feature.travelplanner.ui.ledger.TravelLedgerViewModel
 import com.bigong.oguri.feature.travelplanner.ui.TravelPlanRoute
 import com.bigong.oguri.feature.travelplanner.ui.TravelPlannerViewModel
 import com.bigong.oguri.feature.travelplanner.ui.TravelPlansRoute
@@ -70,7 +71,7 @@ import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalUuidApi::class)
 @Composable
-fun MainNavHost(
+internal fun MainNavHost(
     appGraph: AppGraph,
     homeViewModelProvider: () -> HomeViewModel,
     calendarViewModelProvider: () -> CalendarViewModel,
@@ -317,6 +318,9 @@ fun MainNavHost(
                 cityViewModel = viewModel(key = "travel-session-${travelSession.version}") { appGraph.travelPlannerViewModelProvider() },
                 planId = route.planId,
                 dates = TravelDates(LocalDate.parse(route.startDate), LocalDate.parse(route.endDate)),
+                ledgerViewModel = viewModel<TravelLedgerViewModel>(key = "travel-leave-${route.planId}-${travelSession.version}") {
+                    appGraph.travelLedgerViewModelProvider()
+                },
                 onSelectDay = navigator::showTravelDay,
                 viewModel = viewModel(key = "travel-members-${route.planId}-${travelSession.version}") { appGraph.travelCollaborationViewModelProvider() },
                 onBack = { navigator.popBackStack() },
@@ -376,6 +380,11 @@ fun MainNavHost(
                         key = "travel-changes-${travelSession.version}",
                     ) { appGraph.travelCollaborationViewModelProvider() },
                 viewModel = travelViewModel,
+                ledgerViewModel =
+                    viewModel(
+                        key = "travel-ledger-$planId-${travelSession.version}",
+                    ) { appGraph.travelLedgerViewModelProvider() },
+                snackbarHostState = snackbarHostState,
                 planId = planId,
                 requestedDay = entry.savedStateHandle.getStateFlow(TRAVEL_DAY_REQUEST, null),
                 onDayConsumed = { entry.savedStateHandle.set<Int?>(TRAVEL_DAY_REQUEST, null) },

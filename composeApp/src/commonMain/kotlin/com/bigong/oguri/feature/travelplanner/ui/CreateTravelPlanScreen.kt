@@ -222,6 +222,7 @@ internal fun CreateTravelPlanScreen(
         isSaving = state.isSaving,
         showTopDivider = false,
         modifier = Modifier.dismissKeyboardOnOutsideTouch(),
+        resizeForKeyboard = citySearch == null,
     ) {
         Column(
             modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
