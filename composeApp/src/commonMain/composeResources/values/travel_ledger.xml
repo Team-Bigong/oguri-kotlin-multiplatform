@@ -11,6 +11,7 @@
     <string name="ledger_add">Add expense</string>
     <string name="ledger_edit">Edit expense</string>
     <string name="ledger_delete">Delete expense</string>
+    <string name="ledger_delete_failed">Couldn’t delete</string>
     <string name="ledger_delete_title">Delete this expense?</string>
     <string name="ledger_delete_description">%1$s · %2$s</string>
     <string name="ledger_undo_row">Deleted %1$s</string>
@@ -30,6 +31,7 @@
     <string name="ledger_description">Description</string>
     <string name="ledger_description_hint">What did you spend it on?</string>
     <string name="ledger_from_itinerary">Choose from itinerary</string>
+    <string name="ledger_category_required">Choose a category</string>
     <string name="ledger_places">%1$d places</string>
     <string name="ledger_no_places">Your itinerary has no places yet.</string>
     <string name="ledger_direct_input">Enter manually</string>
@@ -43,20 +45,17 @@
     <string name="ledger_former_member">Former member</string>
     <string name="ledger_member">Member</string>
     <string name="ledger_paid_by">%1$s paid</string>
+    <string name="ledger_paid_by_me">I paid</string>
     <string name="ledger_per_person">%1$s per person</string>
     <string name="ledger_save">Save</string>
     <string name="ledger_saving">Saving…</string>
     <string name="ledger_keep_input">Your changes are still here.</string>
-    <string name="ledger_later">Later</string>
-    <string name="ledger_resume_draft">Continue editing expense</string>
     <string name="ledger_pending">Check the result of your last request.</string>
     <string name="ledger_conflict">Another member edited this expense.</string>
     <string name="ledger_latest_expense">Saved amount %1$s</string>
     <string name="ledger_use_saved">Use saved version</string>
     <string name="ledger_use_mine">Save my changes</string>
     <string name="ledger_changed">The ledger changed. Check the latest details.</string>
-    <string name="ledger_discard">Close without saving?</string>
-    <string name="ledger_discard_message">Your changes will be lost.</string>
     <string name="ledger_offline">Offline · Last confirmed expenses</string>
     <string name="ledger_unavailable">This ledger is unavailable.</string>
     <string name="ledger_load_failed">Could not load the ledger.</string>
@@ -66,6 +65,7 @@
     <string name="ledger_foreign_amount">%1$s %2$s</string>
     <string name="ledger_budget">Budget %1$s</string>
     <string name="ledger_budget_set">Set budget</string>
+    <string name="ledger_budget_add">Add budget</string>
     <string name="ledger_budget_edit">Edit budget</string>
     <string name="ledger_budget_total">Total trip budget</string>
     <string name="ledger_budget_left">%1$s left</string>

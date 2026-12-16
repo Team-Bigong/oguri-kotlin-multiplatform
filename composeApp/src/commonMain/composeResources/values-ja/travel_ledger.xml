@@ -11,6 +11,7 @@
     <string name="ledger_add">支出を追加</string>
     <string name="ledger_edit">支出を編集</string>
     <string name="ledger_delete">支出を削除</string>
+    <string name="ledger_delete_failed">削除できませんでした</string>
     <string name="ledger_delete_title">この支出を削除しますか？</string>
     <string name="ledger_delete_description">%1$s · %2$s</string>
     <string name="ledger_undo_row">「%1$s」を削除しました</string>
@@ -30,6 +31,7 @@
     <string name="ledger_description">内容</string>
     <string name="ledger_description_hint">何に使いましたか？</string>
     <string name="ledger_from_itinerary">旅程から選ぶ</string>
+    <string name="ledger_category_required">カテゴリを選んでください</string>
     <string name="ledger_places">%1$dか所</string>
     <string name="ledger_no_places">旅程に追加した場所がありません</string>
     <string name="ledger_direct_input">手入力する</string>
@@ -43,20 +45,17 @@
     <string name="ledger_former_member">退出したメンバー</string>
     <string name="ledger_member">メンバー</string>
     <string name="ledger_paid_by">%1$sが支払い</string>
+    <string name="ledger_paid_by_me">自分が支払い</string>
     <string name="ledger_per_person">1人あたり%1$s</string>
     <string name="ledger_save">保存</string>
     <string name="ledger_saving">保存中…</string>
     <string name="ledger_keep_input">入力内容は残っています</string>
-    <string name="ledger_later">あとで</string>
-    <string name="ledger_resume_draft">支出の編集を再開</string>
     <string name="ledger_pending">最後のリクエスト結果を確認してください</string>
     <string name="ledger_conflict">別のメンバーがこの支出を編集しました</string>
     <string name="ledger_latest_expense">保存された金額 %1$s</string>
     <string name="ledger_use_saved">保存された内容を使う</string>
     <string name="ledger_use_mine">自分の入力を保存</string>
     <string name="ledger_changed">家計簿が更新されました。最新の内容を確認してください</string>
-    <string name="ledger_discard">保存せずに閉じますか？</string>
-    <string name="ledger_discard_message">入力内容は保存されません。</string>
     <string name="ledger_offline">オフライン · 最後に確認した内容です</string>
     <string name="ledger_unavailable">この家計簿を表示できません</string>
     <string name="ledger_load_failed">家計簿を読み込めませんでした</string>
@@ -66,6 +65,7 @@
     <string name="ledger_foreign_amount">%1$s%2$s</string>
     <string name="ledger_budget">予算 %1$s</string>
     <string name="ledger_budget_set">予算を設定</string>
+    <string name="ledger_budget_add">予算を追加</string>
     <string name="ledger_budget_edit">予算を編集</string>
     <string name="ledger_budget_total">旅行全体の予算</string>
     <string name="ledger_budget_left">残りの予算 %1$s</string>

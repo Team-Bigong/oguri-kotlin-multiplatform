@@ -3,6 +3,8 @@ package com.bigong.oguri.feature.travelplanner.ui
 import com.bigong.oguri.domain.model.*
 import com.bigong.oguri.domain.repository.*
 import com.bigong.oguri.feature.travelplanner.ui.ledger.TravelLedgerViewModel
+import com.bigong.oguri.feature.travelplanner.ui.ledger.model.acceptsLedgerAmount
+import com.bigong.oguri.feature.travelplanner.ui.ledger.model.dayOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -54,6 +56,33 @@ class TravelManagementAccessTest {
     }
 
     @Test
+    fun closingLedgerEditorClearsDraftAndKeepsUnconfirmedWriteForRetry() = runTest {
+        val repository = ManagementLedger()
+        val viewModel = TravelLedgerViewModel(repository, ManagementPlans(), UnusedLedgerPlaces())
+        viewModel.refresh("plan")
+        viewModel.openExpense("plan", null, null)
+        viewModel.updateDraft { it.copy(description = "Discard this") }
+        viewModel.closeExpense()
+        assertNull(viewModel.state.value.editor)
+        viewModel.openExpense("plan", null, null)
+        assertEquals("", viewModel.state.value.editor?.draft?.description)
+        viewModel.closeExpense()
+
+        viewModel.openExpense("plan", repository.initial.expenses.single(), null)
+        viewModel.updateDraft { it.copy(description = "Submitted") }
+        repository.failure = TravelLedgerException(TravelLedgerFailure.CONNECTION)
+        viewModel.saveExpense("plan")
+        advanceUntilIdle()
+        val submitted = repository.commands.single()
+        viewModel.closeExpense()
+        assertNull(viewModel.state.value.editor)
+        assertEquals(submitted, viewModel.state.value.pending)
+        viewModel.retryPending("plan")
+        advanceUntilIdle()
+        assertEquals(listOf(submitted, submitted), repository.commands)
+    }
+
+    @Test
     fun ledgerAccessRevocationDiscardsARefreshAlreadyInFlight() = runTest {
         val repository = ManagementLedger()
         val viewModel = TravelLedgerViewModel(repository, ManagementPlans(), UnusedLedgerPlaces())
@@ -71,6 +100,103 @@ class TravelManagementAccessTest {
 
         response.complete(repository.initial)
         advanceUntilIdle()
+        assertNull(viewModel.state.value.ledger)
+        assertNull(viewModel.state.value.editor)
+        assertEquals(TravelLedgerFailure.UNAVAILABLE, viewModel.state.value.failure)
+    }
+
+    @Test
+    fun ledgerAmountOnlyAcceptsDecimalsTheCurrencyUses() {
+        assertTrue(acceptsLedgerAmount("13200", "1320", scale = 0))
+        assertFalse(acceptsLedgerAmount("13200.", "13200", scale = 0))
+        assertTrue(acceptsLedgerAmount("12.50", "12.5", scale = 2))
+        assertFalse(acceptsLedgerAmount("12.505", "12.50", scale = 2))
+        assertFalse(acceptsLedgerAmount("1.2.", "1.2", scale = 2))
+        assertTrue(acceptsLedgerAmount("12.5", "12.50", scale = 0))
+        assertTrue(acceptsLedgerAmount("12.5", "12.", scale = null))
+    }
+
+    @Test
+    fun backgroundLedgerRefreshShowsOtherMembersChangesWithoutReturningToLoading() = runTest {
+        val repository = ManagementLedger()
+        val viewModel = TravelLedgerViewModel(repository, ManagementPlans(), UnusedLedgerPlaces())
+        repository.loadSnapshot = { throw TravelLedgerException(TravelLedgerFailure.CONNECTION) }
+        viewModel.refresh("plan")
+        assertEquals(TravelLedgerFailure.CONNECTION, viewModel.state.value.failure)
+
+        val response = CompletableDeferred<TravelLedger>()
+        repository.loadSnapshot = { response.await() }
+        launch { viewModel.refresh("plan", background = true) }
+        runCurrent()
+        assertFalse(viewModel.state.value.loading)
+        assertEquals(TravelLedgerFailure.CONNECTION, viewModel.state.value.failure)
+
+        response.complete(repository.initial.copy(revision = 2))
+        advanceUntilIdle()
+        assertEquals(2L, viewModel.state.value.ledger?.revision)
+        assertNull(viewModel.state.value.failure)
+    }
+
+    @Test
+    fun failedDeletionIsNotPresentedAsAFailedSaveAndConflictsShowTheLatestExpense() = runTest {
+        val repository = ManagementLedger()
+        val viewModel = TravelLedgerViewModel(repository, ManagementPlans(), UnusedLedgerPlaces())
+        val expense = repository.initial.expenses.single()
+        viewModel.refresh("plan")
+        viewModel.openExpense("plan", expense, null)
+        repository.failure = TravelLedgerException(TravelLedgerFailure.INVALID)
+        viewModel.deleteExpense("plan", expense)
+        advanceUntilIdle()
+        assertEquals(true, viewModel.state.value.editor?.deleteFailed)
+
+        val latest = expense.copy(revision = 2, description = "Other edit")
+        repository.failure = TravelLedgerException(
+            TravelLedgerFailure.CONFLICT, repository.initial.copy(revision = 2, expenses = listOf(latest)),
+        )
+        viewModel.deleteExpense("plan", expense)
+        advanceUntilIdle()
+        assertEquals(latest, viewModel.state.value.editor?.conflict)
+
+        viewModel.useSavedExpense("plan")
+        repository.failure = TravelLedgerException(TravelLedgerFailure.INVALID)
+        viewModel.saveExpense("plan")
+        advanceUntilIdle()
+        assertEquals(false, viewModel.state.value.editor?.deleteFailed)
+    }
+
+    @Test
+    fun expenseDatesOutsideAChangedTripStayOnTheCorrectSide() {
+        val ledger = ManagementLedger().initial
+        assertEquals(TravelLedgerDayKind.BEFORE_TRIP, ledger.dayOf(null).kind)
+        assertEquals(TravelLedgerDayKind.BEFORE_TRIP, ledger.dayOf("2027-03-31").kind)
+        assertEquals(1, ledger.dayOf("2027-04-01").dayNumber)
+        assertEquals(TravelLedgerDayKind.AFTER_TRIP, ledger.dayOf("2027-04-02").kind)
+    }
+
+    @Test
+    fun rejectedBudgetStaysVisibleUntilDismissed() = runTest {
+        val repository = ManagementLedger()
+        val viewModel = TravelLedgerViewModel(repository, ManagementPlans(), UnusedLedgerPlaces())
+        viewModel.refresh("plan")
+        repository.failure = TravelLedgerException(TravelLedgerFailure.INVALID)
+        viewModel.saveBudget("plan", 1, 1_000)
+        advanceUntilIdle()
+        assertEquals(TravelLedgerChange.SetBudget(1, 1_000), viewModel.state.value.failedBudgetChange)
+
+        viewModel.dismissBudgetFailure()
+        assertNull(viewModel.state.value.failedBudgetChange)
+    }
+
+    @Test
+    fun losingTripAccessClearsTheLedgerAndItsDraft() = runTest {
+        val repository = ManagementLedger()
+        val viewModel = TravelLedgerViewModel(repository, ManagementPlans(), UnusedLedgerPlaces())
+        viewModel.refresh("plan")
+        viewModel.openExpense("plan", null, null)
+
+        viewModel.forget("plan")
+
+        assertEquals(listOf("plan"), repository.forgottenPlans)
         assertNull(viewModel.state.value.ledger)
         assertNull(viewModel.state.value.editor)
         assertEquals(TravelLedgerFailure.UNAVAILABLE, viewModel.state.value.failure)
@@ -455,6 +581,7 @@ private class ManagementLedger : TravelLedgerRepository {
         TravelLedgerSettlement(0, memberBalances = emptyList(), outstandingTransfers = emptyList(), completedTransfers = emptyList()),
     )
     val commands = mutableListOf<TravelLedgerCommand>()
+    val forgottenPlans = mutableListOf<String>()
     var failure: TravelLedgerException? = null
 
     var loadSnapshot: suspend () -> TravelLedger = { initial }
@@ -464,7 +591,9 @@ private class ManagementLedger : TravelLedgerRepository {
     override suspend fun cached(planId: String): TravelLedger? = null
     override suspend fun rate(planId: String, currency: String): TravelLedgerRate = rateFailure?.let { throw it } ?: rate
     override suspend fun pending(planId: String): TravelLedgerCommand? = null
-    override suspend fun forget(planId: String) = Unit
+    override suspend fun forget(planId: String) {
+        forgottenPlans += planId
+    }
     override suspend fun leavePreview(planId: String): TravelLedgerLeavePreview = error("Unused")
     override suspend fun change(planId: String, command: TravelLedgerCommand): TravelLedgerMutation {
         commands += command

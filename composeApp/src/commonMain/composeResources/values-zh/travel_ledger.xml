@@ -11,6 +11,7 @@
     <string name="ledger_add">添加支出</string>
     <string name="ledger_edit">编辑支出</string>
     <string name="ledger_delete">删除支出</string>
+    <string name="ledger_delete_failed">删除失败</string>
     <string name="ledger_delete_title">要删除这笔支出吗？</string>
     <string name="ledger_delete_description">%1$s · %2$s</string>
     <string name="ledger_undo_row">已删除「%1$s」</string>
@@ -30,6 +31,7 @@
     <string name="ledger_description">说明</string>
     <string name="ledger_description_hint">这笔钱花在哪里了？</string>
     <string name="ledger_from_itinerary">从行程中选择</string>
+    <string name="ledger_category_required">请选择类别</string>
     <string name="ledger_places">%1$d 个地点</string>
     <string name="ledger_no_places">行程中还没有地点</string>
     <string name="ledger_direct_input">手动输入</string>
@@ -43,20 +45,17 @@
     <string name="ledger_former_member">已退出成员</string>
     <string name="ledger_member">成员</string>
     <string name="ledger_paid_by">%1$s 付款</string>
+    <string name="ledger_paid_by_me">我付款</string>
     <string name="ledger_per_person">每人 %1$s</string>
     <string name="ledger_save">保存</string>
     <string name="ledger_saving">保存中…</string>
     <string name="ledger_keep_input">输入的内容已保留</string>
-    <string name="ledger_later">稍后处理</string>
-    <string name="ledger_resume_draft">继续编辑支出</string>
     <string name="ledger_pending">请确认上一次请求的结果</string>
     <string name="ledger_conflict">另一位成员修改了这笔支出</string>
     <string name="ledger_latest_expense">已保存金额 %1$s</string>
     <string name="ledger_use_saved">使用已保存内容</string>
     <string name="ledger_use_mine">保存我的修改</string>
     <string name="ledger_changed">账本已更新，请查看最新内容</string>
-    <string name="ledger_discard">不保存就关闭吗？</string>
-    <string name="ledger_discard_message">你输入的内容将不会保存。</string>
     <string name="ledger_offline">离线 · 显示上次确认的记录</string>
     <string name="ledger_unavailable">无法查看这本账本</string>
     <string name="ledger_load_failed">无法加载账本</string>
@@ -66,6 +65,7 @@
     <string name="ledger_foreign_amount">%1$s %2$s</string>
     <string name="ledger_budget">预算 %1$s</string>
     <string name="ledger_budget_set">设置预算</string>
+    <string name="ledger_budget_add">添加预算</string>
     <string name="ledger_budget_edit">编辑预算</string>
     <string name="ledger_budget_total">旅行总预算</string>
     <string name="ledger_budget_left">剩余预算 %1$s</string>

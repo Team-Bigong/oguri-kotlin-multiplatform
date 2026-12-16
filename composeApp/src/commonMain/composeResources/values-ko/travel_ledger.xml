@@ -11,6 +11,7 @@
     <string name="ledger_add">지출 추가</string>
     <string name="ledger_edit">지출 수정</string>
     <string name="ledger_delete">지출 삭제</string>
+    <string name="ledger_delete_failed">삭제하지 못했어요</string>
     <string name="ledger_delete_title">이 지출을 삭제할까요?</string>
     <string name="ledger_delete_description">%1$s · %2$s</string>
     <string name="ledger_undo_row">%1$s 지출을 삭제했어요</string>
@@ -30,6 +31,7 @@
     <string name="ledger_description">내용</string>
     <string name="ledger_description_hint">어디에 썼나요?</string>
     <string name="ledger_from_itinerary">일정에서 고르기</string>
+    <string name="ledger_category_required">카테고리를 골라 주세요</string>
     <string name="ledger_places">장소 %1$d곳</string>
     <string name="ledger_no_places">일정에 추가한 장소가 없어요</string>
     <string name="ledger_direct_input">직접 입력</string>
@@ -43,20 +45,17 @@
     <string name="ledger_former_member">나간 멤버</string>
     <string name="ledger_member">멤버</string>
     <string name="ledger_paid_by">%1$s 결제</string>
+    <string name="ledger_paid_by_me">내가 결제</string>
     <string name="ledger_per_person">1인당 %1$s</string>
     <string name="ledger_save">저장</string>
     <string name="ledger_saving">저장 중…</string>
     <string name="ledger_keep_input">입력한 내용은 남아 있어요</string>
-    <string name="ledger_later">나중에 하기</string>
-    <string name="ledger_resume_draft">지출 이어서 작성</string>
     <string name="ledger_pending">마지막 요청의 결과를 확인해 주세요</string>
     <string name="ledger_conflict">다른 멤버가 이 지출을 수정했어요</string>
     <string name="ledger_latest_expense">저장된 금액 %1$s</string>
     <string name="ledger_use_saved">저장된 내용 쓰기</string>
     <string name="ledger_use_mine">내 입력으로 저장</string>
     <string name="ledger_changed">가계부가 바뀌었어요. 최신 내역을 확인해 주세요</string>
-    <string name="ledger_discard">저장하지 않고 닫을까요?</string>
-    <string name="ledger_discard_message">입력한 내용은 저장되지 않아요.</string>
     <string name="ledger_offline">오프라인 · 마지막으로 확인한 내역이에요</string>
     <string name="ledger_unavailable">이 가계부를 볼 수 없어요</string>
     <string name="ledger_load_failed">정보를 불러오지 못했어요</string>
@@ -66,6 +65,7 @@
     <string name="ledger_foreign_amount">%1$s%2$s</string>
     <string name="ledger_budget">예산 %1$s</string>
     <string name="ledger_budget_set">예산 설정</string>
+    <string name="ledger_budget_add">예산 추가</string>
     <string name="ledger_budget_edit">예산 수정</string>
     <string name="ledger_budget_total">여행 전체 예산</string>
     <string name="ledger_budget_left">남은 예산 %1$s</string>

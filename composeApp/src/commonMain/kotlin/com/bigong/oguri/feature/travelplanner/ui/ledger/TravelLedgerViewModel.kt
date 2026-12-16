@@ -28,6 +28,7 @@ import com.bigong.oguri.feature.travelplanner.ui.ledger.model.TravelLedgerUiStat
 import com.bigong.oguri.feature.travelplanner.ui.ledger.model.WON_LEDGER_RATE
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,6 +36,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.uuid.ExperimentalUuidApi
@@ -58,10 +60,11 @@ internal class TravelLedgerViewModel(
     private var retryJob: Job? = null
     private var generation = 0L
 
-    suspend fun refresh(planId: String) {
-        if (state.value.saving) return
+    /** A background refresh keeps the current screen, including a load failure, until the result arrives. */
+    suspend fun refresh(planId: String, background: Boolean = false) {
+        if (state.value.saving || (background && state.value.loading)) return
         val requestGeneration = ++generation
-        mutableState.update { it.copy(loading = true) }
+        if (!background) mutableState.update { it.copy(loading = true) }
         try {
             val confirmed = repository.load(planId)
             val pending = repository.pending(planId)
@@ -94,11 +97,7 @@ internal class TravelLedgerViewModel(
     fun openExpense(planId: String, expense: TravelExpense?, selectedDay: TravelLedgerDay?) {
         val current = state.value
         val ledger = current.ledger ?: return
-        if (!current.canWrite) return
-        if (expense == null && current.editor != null) {
-            mutableState.update { it.copy(editorVisible = true) }
-            return
-        }
+        if (!current.canWrite || current.editor != null) return
         val draft = expense?.let(ExpenseDraft::from) ?: newDraft(ledger, selectedDay)
         installEditor(planId, draft, expense)
     }
@@ -120,7 +119,7 @@ internal class TravelLedgerViewModel(
         rateJob?.cancel()
         val rate = expense?.rate ?: WON_LEDGER_RATE.takeIf { draft.currency == it.currencyCode }
         mutableState.update {
-            it.copy(editor = ExpenseEditor(draft, draft, expense, rate), editorVisible = true, itinerary = LedgerItinerary())
+            it.copy(editor = ExpenseEditor(draft, draft, expense, rate), itinerary = LedgerItinerary())
         }
         if (rate == null) refreshRate(planId)
     }
@@ -156,13 +155,11 @@ internal class TravelLedgerViewModel(
         }
     }
 
-    fun closeExpense(discard: Boolean) {
+    fun closeExpense() {
         if (state.value.saving) return
-        if (discard && state.value.pending == null) rateJob?.cancel()
+        rateJob?.cancel()
         itineraryJob?.cancel()
-        mutableState.update {
-            it.copy(editorVisible = false, editor = it.editor.takeUnless { _ -> discard && it.pending == null }, itinerary = LedgerItinerary())
-        }
+        mutableState.update { it.copy(editor = null, itinerary = LedgerItinerary()) }
     }
 
     fun loadItinerary(planId: String, language: String) {
@@ -224,12 +221,16 @@ internal class TravelLedgerViewModel(
 
     fun saveBudget(planId: String, revision: Long, amount: Long) = submit(planId, TravelLedgerChange.SetBudget(revision, amount))
     fun removeBudget(planId: String, revision: Long) = submit(planId, TravelLedgerChange.RemoveBudget(revision))
+    fun dismissBudgetFailure() = mutableState.update { it.copy(failedBudgetChange = null) }
     fun complete(planId: String, revision: Long, transfer: TravelLedgerTransfer) = submit(planId, TravelLedgerChange.Complete(revision, transfer))
     fun cancelCompletion(planId: String, revision: Long, id: String) = submit(planId, TravelLedgerChange.Cancel(revision, id))
 
     suspend fun leavePreview(planId: String): TravelLedgerLeavePreview = repository.leavePreview(planId)
 
-    suspend fun forget(planId: String) = repository.forget(planId)
+    suspend fun forget(planId: String) {
+        clearAccess()
+        withContext(NonCancellable) { repository.forget(planId) }
+    }
 
     fun retryPending(planId: String) {
         val current = state.value
@@ -245,7 +246,7 @@ internal class TravelLedgerViewModel(
     private fun execute(planId: String, command: TravelLedgerCommand) {
         val writeGeneration = ++generation
         val previous = state.value
-        mutableState.update { it.copy(saving = true, loading = false, pending = command, editor = it.editor?.copy(failure = null)) }
+        mutableState.update { it.copy(saving = true, loading = false, pending = command, failedBudgetChange = null, editor = it.editor?.copy(failure = null)) }
         viewModelScope.launch {
             try {
                 val result = repository.change(planId, command)
@@ -273,7 +274,6 @@ internal class TravelLedgerViewModel(
                 offline = false,
                 failure = null,
                 editor = current.editor.takeUnless { editedExpense || deletedEditor },
-                editorVisible = current.editorVisible && !editedExpense && !deletedEditor,
                 undo = current.undo.filterNot { it.expense.id == result.affectedId } + listOfNotNull(undo),
             )
         }
@@ -304,19 +304,34 @@ internal class TravelLedgerViewModel(
         val change = command.change
         val deleted = exception.failure == TravelLedgerFailure.EXPENSE_DELETED
         val expired = exception.failure == TravelLedgerFailure.UNDO_UNAVAILABLE
-        val editConflict = (change as? TravelLedgerChange.Edit)?.let { edit ->
-            exception.latest?.expenses?.firstOrNull { it.id == edit.id }
+        val changedExpenseId = when (change) {
+            is TravelLedgerChange.Edit -> change.id
+            is TravelLedgerChange.Delete -> change.id
+            else -> null
+        }
+        val expenseConflict = changedExpenseId?.let { id ->
+            exception.latest?.expenses?.firstOrNull { it.id == id }
         }.takeIf { exception.failure == TravelLedgerFailure.CONFLICT }
-        val editorAction = change is TravelLedgerChange.Add || change is TravelLedgerChange.Edit ||
-            (change is TravelLedgerChange.Delete && state.value.editor?.base?.id == change.id)
+        val editor = state.value.editor
+        val editorAction = editor != null && (
+            change is TravelLedgerChange.Add || change is TravelLedgerChange.Edit ||
+                (change is TravelLedgerChange.Delete && editor.base?.id == change.id)
+        )
         mutableState.update { current ->
             current.copy(
                 ledger = exception.latest ?: current.ledger,
                 pending = command.takeIf { exception.failure == TravelLedgerFailure.CONNECTION },
-                editor = if (deleted && editorAction) null else current.editor?.let {
-                    if (editorAction) it.copy(failure = exception.failure, conflict = editConflict) else it
+                failedBudgetChange = change.takeIf {
+                    (it is TravelLedgerChange.SetBudget || it is TravelLedgerChange.RemoveBudget) &&
+                        exception.failure != TravelLedgerFailure.CONNECTION && exception.failure != TravelLedgerFailure.CONFLICT
                 },
-                editorVisible = current.editorVisible && !(deleted && editorAction),
+                editor = if (deleted && editorAction) null else current.editor?.let {
+                    if (editorAction) it.copy(
+                        failure = exception.failure,
+                        deleteFailed = change is TravelLedgerChange.Delete,
+                        conflict = expenseConflict,
+                    ) else it
+                },
                 undo = if (expired && change is TravelLedgerChange.Restore) current.undo.filterNot { it.expense.id == change.id } else current.undo,
             )
         }

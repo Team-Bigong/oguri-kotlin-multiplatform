@@ -11,13 +11,15 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.bigong.oguri.core.designsystem.OguriTheme
-import com.bigong.oguri.core.ui.component.ConfirmAlertDialog
 import com.bigong.oguri.core.util.extension.noRippleClickable
 import com.bigong.oguri.domain.model.TravelExpense
 import com.bigong.oguri.domain.model.TravelExpenseCategory
@@ -54,9 +56,9 @@ internal fun TravelExpenseSheet(
     var deleteConfirmation by remember { mutableStateOf(false) }
     val close = {
         when {
-            state.pending != null -> actions.closeEditor(false)
+            state.pending != null -> actions.closeEditor()
             editor.dirty -> discardConfirmation = true
-            else -> actions.closeEditor(true)
+            else -> actions.closeEditor()
         }
     }
     LedgerSheet(
@@ -64,7 +66,16 @@ internal fun TravelExpenseSheet(
         onClose = close,
         canSwipeClose = !editor.dirty && state.pending == null,
         busy = state.saving,
+        containsInput = true,
     ) {
+        val focus = LocalFocusManager.current
+        val keyboard = LocalSoftwareKeyboardController.current
+        val keyboardVisible = ledgerKeyboardVisible()
+        fun openPicker(target: ExpensePicker) {
+            focus.clearFocus()
+            keyboard?.hide()
+            picker = target
+        }
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -88,31 +99,38 @@ internal fun TravelExpenseSheet(
                     }
                 }
                 editor.failure != null || state.pending != null && !state.saving -> TravelIssueCard(
-                    title = stringResource(if (editor.failure == TravelLedgerFailure.RATE_UNAVAILABLE) Res.string.ledger_rate_failed else Res.string.travel_save_failed_label),
+                    title = stringResource(
+                        when {
+                            editor.deleteFailed -> Res.string.ledger_delete_failed
+                            editor.failure == TravelLedgerFailure.RATE_UNAVAILABLE -> Res.string.ledger_rate_failed
+                            else -> Res.string.travel_save_failed_label
+                        },
+                    ),
                     description = stringResource(Res.string.ledger_keep_input),
                     onRetry = {
                         when {
                             state.offline -> actions.retryLoad()
                             state.pending != null -> actions.retryPending()
                             editor.failure == TravelLedgerFailure.RATE_UNAVAILABLE -> actions.retryRate()
+                            editor.deleteFailed && editor.base != null -> actions.deleteExpense(editor.base)
                             else -> actions.saveExpense(false)
                         }
                     }.takeUnless { state.saving },
-                    secondaryAction = { TravelTextButton(onClick = { actions.closeEditor(false) }) { Text(stringResource(Res.string.ledger_later)) } },
                 )
             }
-            ExpenseAmountField(editor, !frozen, { amount -> actions.updateDraft { it.copy(amount = amount) } }, { picker = ExpensePicker.CURRENCY }, actions.retryRate)
+            ExpenseAmountField(editor, !frozen, { amount -> actions.updateDraft { it.copy(amount = amount) } }, { openPicker(ExpensePicker.CURRENCY) }, actions.retryRate)
             OutlinedTextField(
                 value = draft.description,
                 onValueChange = { description -> actions.updateDraft { it.copy(description = description.take(150)) } },
                 modifier = Modifier.fillMaxWidth(),
                 enabled = !frozen,
                 singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 label = { Text(stringResource(Res.string.ledger_description)) },
                 placeholder = { Text(stringResource(Res.string.ledger_description_hint)) },
                 trailingIcon = {
                     TravelTextButton(
-                        onClick = { picker = ExpensePicker.ITINERARY; actions.loadItinerary() },
+                        onClick = { openPicker(ExpensePicker.ITINERARY); actions.loadItinerary() },
                         enabled = !frozen,
                     ) { Text(stringResource(Res.string.ledger_from_itinerary), style = OguriTheme.typography.caption) }
                 },
@@ -127,12 +145,17 @@ internal fun TravelExpenseSheet(
                         )
                     }
                 }
+                if (editor.needsCategory) {
+                    Text(
+                        stringResource(Res.string.ledger_category_required),
+                        style = OguriTheme.typography.caption, color = OguriTheme.colors.orange,
+                    )
+                }
             }
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 LedgerMuted(stringResource(Res.string.ledger_date))
-                val day = ledger.filterDays().firstOrNull { it.date == draft.date }
-                    ?: TravelLedgerDay(TravelLedgerDayKind.AFTER_TRIP, draft.date)
-                LedgerCard(Modifier.fillMaxWidth().noRippleClickable(onClick = { picker = ExpensePicker.DATE }, enabled = !frozen)) {
+                val day = ledger.dayOf(draft.date)
+                LedgerCard(Modifier.fillMaxWidth().noRippleClickable(onClick = { openPicker(ExpensePicker.DATE) }, enabled = !frozen)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(ledgerDayLabel(day), Modifier.weight(1f), style = OguriTheme.typography.bodyMedium)
                         Icon(painterResource(Res.drawable.ic_travel_chevron_down), null, Modifier.size(16.dp))
@@ -183,8 +206,8 @@ internal fun TravelExpenseSheet(
                 }
             }
         }
-        if (editor.base != null) {
-            HorizontalDivider(color = OguriTheme.colors.borderSubtle)
+        val showDelete = editor.base != null && !keyboardVisible
+        if (showDelete) {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 TravelTextButton(onClick = { deleteConfirmation = true }, enabled = !frozen && editor.conflict == null) {
                     Text(stringResource(Res.string.ledger_delete), color = OguriTheme.colors.orange)
@@ -194,20 +217,15 @@ internal fun TravelExpenseSheet(
         TravelBottomAction(
             enabled = !frozen && editor.canSave && editor.conflict == null,
             onClick = { actions.saveExpense(false) },
-            showDivider = editor.base == null,
+            showDivider = false,
+            topPadding = if (keyboardVisible) 8.dp else 12.dp,
+            bottomPadding = if (keyboardVisible) 8.dp else 20.dp,
         ) { Text(stringResource(if (state.saving) Res.string.ledger_saving else Res.string.ledger_save)) }
     }
     if (discardConfirmation) {
-        val keep = { discardConfirmation = false }
-        ConfirmAlertDialog(
-            iconResource = Res.drawable.ic_alert,
-            titleText = stringResource(Res.string.ledger_discard),
-            messageText = stringResource(Res.string.ledger_discard_message),
-            confirmButtonText = stringResource(Res.string.travel_keep_writing),
-            cancelButtonText = stringResource(Res.string.travel_search_close),
-            onDismissRequest = keep, onConfirmClick = keep,
-            onCancelClick = { discardConfirmation = false; actions.closeEditor(true) },
-            primaryFirst = true,
+        TravelDiscardConfirmation(
+            onDiscard = { discardConfirmation = false; actions.closeEditor() },
+            onKeep = { discardConfirmation = false },
         )
     }
     editor.base?.takeIf { deleteConfirmation }?.let { expense ->
@@ -225,7 +243,7 @@ internal fun TravelExpenseSheet(
             if (currency != null) actions.currency(currency)
             picker = null
         }
-        ExpensePicker.DATE -> ExpenseDatePicker(ledger, draft.date, onClose = { picker = null }) { day ->
+        ExpensePicker.DATE -> ExpenseDatePicker(ledger, ledger.dayOf(draft.date), onClose = { picker = null }) { day ->
             actions.updateDraft { it.copy(date = day.date) }
             picker = null
         }
@@ -246,10 +264,11 @@ private fun ExpenseAmountField(
     onRateRetry: () -> Unit,
 ) {
     val draft = editor.draft
+    val amountScale = editor.rate?.minorUnitScale
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         OutlinedTextField(
             draft.amount,
-            { value -> if (value.length <= 20 && value.count { it == '.' } <= 1 && value.all { it in '0'..'9' || it == '.' }) onAmount(value) },
+            { value -> if (acceptsLedgerAmount(value, draft.amount, amountScale)) onAmount(value) },
             Modifier.fillMaxWidth(),
             enabled = enabled,
             singleLine = true,
@@ -257,7 +276,10 @@ private fun ExpenseAmountField(
             placeholder = { Text("0") },
             textStyle = OguriTheme.typography.cardTitle,
             visualTransformation = LedgerAmountGrouping,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            keyboardOptions = KeyboardOptions(
+                keyboardType = if (amountScale == 0) KeyboardType.Number else KeyboardType.Decimal,
+                imeAction = ImeAction.Done,
+            ),
             trailingIcon = {
                 TravelTextButton(onClick = onCurrency, enabled = enabled) {
                     Text(stringResource(Res.string.ledger_currency_choice, ledgerCurrencyName(draft.currency), draft.currency))
@@ -309,11 +331,11 @@ private fun CurrencyPicker(editor: ExpenseEditor, choose: (String?) -> Unit) {
 }
 
 @Composable
-private fun ExpenseDatePicker(ledger: TravelLedger, selected: String?, onClose: () -> Unit, choose: (TravelLedgerDay) -> Unit) {
+private fun ExpenseDatePicker(ledger: TravelLedger, selected: TravelLedgerDay, onClose: () -> Unit, choose: (TravelLedgerDay) -> Unit) {
     LedgerSheet(stringResource(Res.string.ledger_date), onClose, expanded = false) {
         LazyColumn(Modifier.heightIn(max = 420.dp).padding(horizontal = 12.dp)) {
             items(ledger.filterDays().filter { it.kind != TravelLedgerDayKind.AFTER_TRIP }, key = { it.date.orEmpty() }) { day ->
-                LedgerPickerRow(ledgerDayLabel(day), selected == day.date, onClick = { choose(day) })
+                LedgerPickerRow(ledgerDayLabel(day), selected == day, onClick = { choose(day) })
             }
         }
     }
@@ -369,17 +391,21 @@ private fun ItineraryExpensePicker(
                 var mapFailed by remember(scene) { mutableStateOf(false) }
                 val mapVisible = scene.markers.isNotEmpty() && !mapFailed
                 val visitsById = remember(plan) { plan.visits.associateBy { it.id } }
-                val nameFallback = stringResource(Res.string.ledger_from_itinerary)
-                val chooseVisit: (TravelVisit) -> Unit = { visit ->
-                    onSelect(visit, state.places[visit.details.googlePlaceId]?.name ?: visit.details.name ?: nameFallback)
-                }
+                val visitNames = groups.flatMap { (_, visits) ->
+                    visits.mapIndexed { index, visit ->
+                        visit.id to (
+                            state.places[visit.details.googlePlaceId]?.name ?: visit.details.name
+                                ?: stringResource(Res.string.travel_visit_fallback, index + 1)
+                        )
+                    }
+                }.toMap()
                 LazyColumn(Modifier.fillMaxSize().padding(horizontal = 20.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
                     item {
                         LedgerMuted(stringResource(Res.string.ledger_places, plan.visits.size), Modifier.padding(bottom = 8.dp))
                         if (mapVisible) {
                             PlatformTravelMap(
                                 scene = scene, viewportRequest = 1, focusedVisitId = selected,
-                                onMarkerClick = { id -> visitsById[id]?.let(chooseVisit) },
+                                onMarkerClick = { id -> visitsById[id]?.let { onSelect(it, visitNames.getValue(id)) } },
                                 onUnavailable = { mapFailed = true },
                                 modifier = Modifier.fillMaxWidth().height(168.dp).clip(RoundedCornerShape(8.dp)),
                             )
@@ -397,15 +423,13 @@ private fun ItineraryExpensePicker(
                     }
                     groups.forEach { (day, visits) ->
                         item(key = "day-$day") {
-                            HorizontalDivider()
                             val label = if (day in 1..plan.summary.details.dates.dayCount) {
                                 ledgerDayLabel(TravelLedgerDay(TravelLedgerDayKind.TRIP_DAY, plan.summary.details.dates.dateOn(day).toString(), day))
                             } else stringResource(Res.string.ledger_date_unassigned)
                             Text(label, Modifier.padding(vertical = 8.dp), style = OguriTheme.typography.cardSubtitle)
                         }
                         items(visits, key = { it.id }) { visit ->
-                            val name = state.places[visit.details.googlePlaceId]?.name ?: visit.details.name
-                                ?: stringResource(Res.string.travel_visit_fallback, visits.indexOf(visit) + 1)
+                            val name = visitNames.getValue(visit.id)
                             LedgerPickerRow(name, selected == visit.id, { onSelect(visit, name) }, leading = {
                                 TravelVisitNumber((visits.indexOf(visit) + 1).toString(), travelDayMarkerColors(day))
                             }) {

@@ -7,6 +7,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -19,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import com.bigong.oguri.core.designsystem.OguriTheme
 import com.bigong.oguri.core.platform.PlatformBackHandler
 import com.bigong.oguri.core.ui.component.ConfirmAlertDialog
+import com.bigong.oguri.core.util.extension.dismissKeyboardOnOutsideTouch
 import com.bigong.oguri.domain.model.TravelExpenseCategory
 import com.bigong.oguri.domain.model.TravelLedger
 import com.bigong.oguri.domain.model.TravelLedgerDay
@@ -104,6 +106,8 @@ internal fun TravelExpenseCategory.icon(): DrawableResource = when (this) {
 internal fun LedgerCard(
     modifier: Modifier = Modifier,
     emphasized: Boolean = false,
+    contentPadding: PaddingValues = PaddingValues(16.dp),
+    verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(6.dp),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = OguriTheme.colors
@@ -111,8 +115,8 @@ internal fun LedgerCard(
     Column(
         modifier.background(if (emphasized) colors.mintContainer else colors.surfaceCard, shape)
             .border(1.dp, if (emphasized) colors.mint.copy(alpha = 0.35f) else colors.borderSubtle, shape)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+            .padding(contentPadding),
+        verticalArrangement = verticalArrangement,
         content = content,
     )
 }
@@ -149,6 +153,7 @@ internal fun LedgerSheet(
     expanded: Boolean = true,
     canSwipeClose: Boolean = true,
     busy: Boolean = false,
+    containsInput: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val allowHide by rememberUpdatedState(canSwipeClose && !busy)
@@ -164,7 +169,15 @@ internal fun LedgerSheet(
         shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp),
     ) {
         PlatformBackHandler(enabled = true) { if (!busy) dismiss() }
-        Column(modifier.fillMaxWidth().then(if (expanded) Modifier.fillMaxHeight(0.92f) else Modifier).imePadding()) {
+        val editingWithKeyboard = containsInput && ledgerKeyboardVisible()
+        // Material3 already measures the sheet above the keyboard.
+        val height = when {
+            !expanded -> Modifier
+            editingWithKeyboard -> Modifier.heightIn(min = 320.dp).fillMaxHeight(0.76f)
+            else -> Modifier.fillMaxHeight(0.92f)
+        }
+        val sheetModifier = modifier.fillMaxWidth().then(height)
+        Column(if (containsInput) sheetModifier.dismissKeyboardOnOutsideTouch() else sheetModifier) {
             Row(
                 Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -180,13 +193,16 @@ internal fun LedgerSheet(
 }
 
 @Composable
+internal fun ledgerKeyboardVisible(): Boolean =
+    WindowInsets.ime.exclude(WindowInsets.navigationBars).getBottom(LocalDensity.current) > 0
+
+@Composable
 internal fun LedgerConfirm(
     title: String,
     message: String,
     confirm: String,
     onClose: () -> Unit,
     onConfirm: () -> Unit,
-    primaryFirst: Boolean = false,
     destructive: Boolean = false,
 ) {
     val colors = OguriTheme.colors
@@ -195,13 +211,12 @@ internal fun LedgerConfirm(
         titleText = title,
         messageText = message,
         confirmButtonText = confirm,
-        cancelButtonText = stringResource(if (primaryFirst) Res.string.travel_search_close else Res.string.travel_cancel),
+        cancelButtonText = stringResource(Res.string.travel_cancel),
         onDismissRequest = onClose,
         onConfirmClick = onConfirm,
         onCancelClick = onClose,
         iconTint = if (destructive) colors.orange else colors.mint,
         messageColor = if (destructive) colors.orange else colors.textSecondary,
-        primaryFirst = primaryFirst,
     )
 }
 

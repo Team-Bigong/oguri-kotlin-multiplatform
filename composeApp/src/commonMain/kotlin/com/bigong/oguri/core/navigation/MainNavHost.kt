@@ -55,7 +55,6 @@ import com.bigong.oguri.feature.travelplanner.ui.CreateTravelPlanRoute
 import com.bigong.oguri.feature.travelplanner.ui.TravelHomeGuide
 import com.bigong.oguri.feature.travelplanner.ui.TravelInviteRoute
 import com.bigong.oguri.feature.travelplanner.ui.TravelMembersRoute
-import com.bigong.oguri.feature.travelplanner.ui.ledger.TravelLedgerRoute
 import com.bigong.oguri.feature.travelplanner.ui.ledger.TravelLedgerViewModel
 import com.bigong.oguri.feature.travelplanner.ui.TravelPlanRoute
 import com.bigong.oguri.feature.travelplanner.ui.TravelPlannerViewModel
@@ -319,7 +318,6 @@ internal fun MainNavHost(
                 cityViewModel = viewModel(key = "travel-session-${travelSession.version}") { appGraph.travelPlannerViewModelProvider() },
                 planId = route.planId,
                 dates = TravelDates(LocalDate.parse(route.startDate), LocalDate.parse(route.endDate)),
-                onOpenLedger = { navigator.navigateToTravelLedger(route.planId) },
                 ledgerViewModel = viewModel<TravelLedgerViewModel>(key = "travel-leave-${route.planId}-${travelSession.version}") {
                     appGraph.travelLedgerViewModelProvider()
                 },
@@ -332,19 +330,6 @@ internal fun MainNavHost(
                 },
                 onDetailsChanged = { homeTravelViewModel?.invalidateResume() },
                 onOpenSource = { source -> source.toRecommendationRoute()?.let(navigator::navigateToRouteModel) },
-            )
-        }
-        composable<RouteModel.TravelLedger> { entry ->
-            if (travelSession.tokens == null) {
-                TravelSignInRequired(onSignIn = navigator::navigateToTravelLogin, onBack = { navigator.popBackStack() })
-                return@composable
-            }
-            val planId = entry.toRoute<RouteModel.TravelLedger>().planId
-            TravelLedgerRoute(
-                planId = planId,
-                viewModel = viewModel(key = "travel-ledger-$planId-${travelSession.version}") { appGraph.travelLedgerViewModelProvider() },
-                snackbar = snackbarHostState,
-                onBack = { navigator.popBackStack() },
             )
         }
         composable<RouteModel.TravelPlans> {
@@ -395,6 +380,11 @@ internal fun MainNavHost(
                         key = "travel-changes-${travelSession.version}",
                     ) { appGraph.travelCollaborationViewModelProvider() },
                 viewModel = travelViewModel,
+                ledgerViewModel =
+                    viewModel(
+                        key = "travel-ledger-$planId-${travelSession.version}",
+                    ) { appGraph.travelLedgerViewModelProvider() },
+                snackbarHostState = snackbarHostState,
                 planId = planId,
                 requestedDay = entry.savedStateHandle.getStateFlow(TRAVEL_DAY_REQUEST, null),
                 onDayConsumed = { entry.savedStateHandle.set<Int?>(TRAVEL_DAY_REQUEST, null) },

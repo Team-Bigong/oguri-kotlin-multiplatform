@@ -166,6 +166,7 @@
     <string name="travel_city_barcelona">バルセロナ</string>
     <string name="travel_overview_map_fit">すべての訪問先を表示</string>
     <string name="travel_place_search_unavailable">場所の検索中に問題が発生しました</string>
+    <string name="travel_tab_itinerary">旅程</string>
     <string name="travel_all_days_tab">全日程</string>
     <string name="travel_manage_title">旅行の管理</string>
     <string name="travel_itinerary">訪問予定</string>

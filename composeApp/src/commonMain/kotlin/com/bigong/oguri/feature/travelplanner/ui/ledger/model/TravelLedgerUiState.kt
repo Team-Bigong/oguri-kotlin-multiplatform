@@ -4,12 +4,15 @@ import com.bigong.oguri.domain.model.TravelExpense
 import com.bigong.oguri.domain.model.TravelExpenseCategory
 import com.bigong.oguri.domain.model.TravelExpenseInput
 import com.bigong.oguri.domain.model.TravelLedger
+import com.bigong.oguri.domain.model.TravelLedgerChange
 import com.bigong.oguri.domain.model.TravelLedgerCommand
 import com.bigong.oguri.domain.model.TravelLedgerDay
+import com.bigong.oguri.domain.model.TravelLedgerDayKind
 import com.bigong.oguri.domain.model.TravelLedgerFailure
 import com.bigong.oguri.domain.model.TravelLedgerRate
 import com.bigong.oguri.domain.model.TravelPlace
 import com.bigong.oguri.domain.model.TravelPlan
+import kotlinx.datetime.LocalDate
 import kotlin.math.roundToLong
 
 internal data class TravelLedgerUiState(
@@ -19,8 +22,8 @@ internal data class TravelLedgerUiState(
     val offline: Boolean = false,
     val saving: Boolean = false,
     val editor: ExpenseEditor? = null,
-    val editorVisible: Boolean = false,
     val pending: TravelLedgerCommand? = null,
+    val failedBudgetChange: TravelLedgerChange? = null,
     val undo: List<ExpenseUndo> = emptyList(),
     val itinerary: LedgerItinerary = LedgerItinerary(),
 ) {
@@ -82,8 +85,11 @@ internal data class ExpenseEditor(
     val rateLoading: Boolean = false,
     val rateFailed: Boolean = false,
     val failure: TravelLedgerFailure? = null,
+    val deleteFailed: Boolean = false,
     val conflict: TravelExpense? = null,
 ) {
+    val needsCategory: Boolean
+        get() = draft.category == null && draft.description.isNotBlank() && draft.amount.isNotEmpty()
     val dirty: Boolean get() = draft != original
     val canSave: Boolean get() = !rateLoading && !rateFailed && draft.input(rate) != null
 }
@@ -94,8 +100,16 @@ internal enum class LedgerNotice {
 }
 
 internal const val MAX_LEDGER_AMOUNT: Long = 1_000_000_000_000_000
+private const val MAX_LEDGER_AMOUNT_INPUT: Int = 20
 internal val WON_LEDGER_RATE: TravelLedgerRate = TravelLedgerRate("KRW", 0, "1")
 internal val LEDGER_CURRENCIES: List<String> = listOf("KRW", "USD", "VND", "JPY", "EUR", "THB", "TWD", "CNY", "PHP", "SGD", "IDR", "HKD", "GBP", "AUD", "CAD")
+
+/** Deletions always pass so an amount can be corrected after switching to a currency with fewer decimals. */
+internal fun acceptsLedgerAmount(value: String, previous: String, scale: Int?): Boolean {
+    if (value.length > MAX_LEDGER_AMOUNT_INPUT || value.count { it == '.' } > 1 || value.any { it !in '0'..'9' && it != '.' }) return false
+    if (scale == null || value.length < previous.length) return true
+    return if (scale == 0) '.' !in value else value.substringAfter('.', "").length <= scale
+}
 
 internal fun String.toMinorUnits(scale: Int): Long? {
     if (scale !in 0..4 || isEmpty()) return null
@@ -114,5 +128,13 @@ internal fun minorFromStringAsMajor(amountMinor: Long, scale: Int): String {
 }
 
 internal fun TravelLedger.filterDays(): List<TravelLedgerDay> =
-    listOf(TravelLedgerDay(com.bigong.oguri.domain.model.TravelLedgerDayKind.BEFORE_TRIP)) +
-        allStatistics.days.map { it.day }.filter { it.kind != com.bigong.oguri.domain.model.TravelLedgerDayKind.BEFORE_TRIP }
+    listOf(TravelLedgerDay(TravelLedgerDayKind.BEFORE_TRIP)) +
+        allStatistics.days.map { it.day }.filter { it.kind != TravelLedgerDayKind.BEFORE_TRIP }
+
+internal fun TravelLedger.dayOf(date: String?): TravelLedgerDay =
+    filterDays().firstOrNull { it.date == date }
+        ?: if (date != null && LocalDate.parse(date) > dates.endInclusive) {
+            TravelLedgerDay(TravelLedgerDayKind.AFTER_TRIP, date)
+        } else {
+            TravelLedgerDay(TravelLedgerDayKind.BEFORE_TRIP)
+        }
