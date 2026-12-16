@@ -164,7 +164,7 @@ internal fun LedgerSheet(
         shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp),
     ) {
         PlatformBackHandler(enabled = true) { if (!busy) dismiss() }
-        Column(modifier.fillMaxWidth().then(if (expanded) Modifier.fillMaxHeight(0.92f) else Modifier).imePadding()) {
+        Column(modifier.fillMaxWidth().then(if (expanded) Modifier.fillMaxHeight(0.92f) else Modifier)) {
             Row(
                 Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,

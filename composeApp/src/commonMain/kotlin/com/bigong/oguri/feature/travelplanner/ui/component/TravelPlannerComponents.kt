@@ -16,7 +16,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -98,7 +100,8 @@ internal fun TravelPlannerPage(
     showTopDivider: Boolean = true,
     modifier: Modifier = Modifier,
     loadingTitle: Boolean = false,
-    contentInsets: WindowInsets = WindowInsets.safeDrawing,
+    contentInsets: WindowInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout),
+    resizeForKeyboard: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     PlatformBackHandler(enabled = isSaving) {}
@@ -108,7 +111,10 @@ internal fun TravelPlannerPage(
             color = OguriTheme.colors.backgroundSecondary,
             contentColor = Neutral100,
         ) {
-            Column(Modifier.fillMaxSize().windowInsetsPadding(contentInsets).imePadding()) {
+            Column(
+                Modifier.fillMaxSize().windowInsetsPadding(contentInsets)
+                    .then(if (resizeForKeyboard) Modifier.imePadding() else Modifier),
+            ) {
                 if (onBack == null && title.isNotEmpty()) {
                     Row(
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp),
