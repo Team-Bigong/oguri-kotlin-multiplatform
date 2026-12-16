@@ -130,6 +130,9 @@ internal fun TravelPlanRoute(
     LaunchedEffect(viewModel, planId, changesState.failure) {
         if (changesState.failure == TravelPlanFailure.UNAVAILABLE) viewModel.forgetUnavailablePlan(planId)
     }
+    LaunchedEffect(ledgerViewModel, planId, state.failure) {
+        if (state.failure == TravelPlanFailure.UNAVAILABLE) ledgerViewModel.forget(planId)
+    }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val language = Locale.current.toLanguageTag()
     var detailsRetry by remember { mutableIntStateOf(0) }

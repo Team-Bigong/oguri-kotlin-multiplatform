@@ -28,6 +28,7 @@ import com.bigong.oguri.feature.travelplanner.ui.ledger.model.TravelLedgerUiStat
 import com.bigong.oguri.feature.travelplanner.ui.ledger.model.WON_LEDGER_RATE
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,6 +36,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.uuid.ExperimentalUuidApi
@@ -223,7 +225,10 @@ internal class TravelLedgerViewModel(
 
     suspend fun leavePreview(planId: String): TravelLedgerLeavePreview = repository.leavePreview(planId)
 
-    suspend fun forget(planId: String) = repository.forget(planId)
+    suspend fun forget(planId: String) {
+        clearAccess()
+        withContext(NonCancellable) { repository.forget(planId) }
+    }
 
     fun retryPending(planId: String) {
         val current = state.value

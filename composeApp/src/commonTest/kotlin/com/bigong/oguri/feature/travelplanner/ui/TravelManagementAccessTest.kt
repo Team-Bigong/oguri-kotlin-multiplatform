@@ -104,6 +104,21 @@ class TravelManagementAccessTest {
     }
 
     @Test
+    fun losingTripAccessClearsTheLedgerAndItsDraft() = runTest {
+        val repository = ManagementLedger()
+        val viewModel = TravelLedgerViewModel(repository, ManagementPlans(), UnusedLedgerPlaces())
+        viewModel.refresh("plan")
+        viewModel.openExpense("plan", null, null)
+
+        viewModel.forget("plan")
+
+        assertEquals(listOf("plan"), repository.forgottenPlans)
+        assertNull(viewModel.state.value.ledger)
+        assertNull(viewModel.state.value.editor)
+        assertEquals(TravelLedgerFailure.UNAVAILABLE, viewModel.state.value.failure)
+    }
+
+    @Test
     fun existingMembershipOpensThePlanWithoutJoiningOrShowingAPreview() = runTest {
         val repository = ManagementCollaboration().apply { existingPlanId = "shared-trip" }
         val viewModel = TravelCollaborationViewModel(repository, ManagementPlans())
@@ -482,6 +497,7 @@ private class ManagementLedger : TravelLedgerRepository {
         TravelLedgerSettlement(0, memberBalances = emptyList(), outstandingTransfers = emptyList(), completedTransfers = emptyList()),
     )
     val commands = mutableListOf<TravelLedgerCommand>()
+    val forgottenPlans = mutableListOf<String>()
     var failure: TravelLedgerException? = null
 
     var loadSnapshot: suspend () -> TravelLedger = { initial }
@@ -491,7 +507,9 @@ private class ManagementLedger : TravelLedgerRepository {
     override suspend fun cached(planId: String): TravelLedger? = null
     override suspend fun rate(planId: String, currency: String): TravelLedgerRate = rateFailure?.let { throw it } ?: rate
     override suspend fun pending(planId: String): TravelLedgerCommand? = null
-    override suspend fun forget(planId: String) = Unit
+    override suspend fun forget(planId: String) {
+        forgottenPlans += planId
+    }
     override suspend fun leavePreview(planId: String): TravelLedgerLeavePreview = error("Unused")
     override suspend fun change(planId: String, command: TravelLedgerCommand): TravelLedgerMutation {
         commands += command
