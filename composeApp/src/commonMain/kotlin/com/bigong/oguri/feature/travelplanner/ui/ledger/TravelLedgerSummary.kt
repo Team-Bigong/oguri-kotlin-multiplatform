@@ -151,7 +151,6 @@ internal fun LedgerBudgetSheet(ledger: TravelLedger, state: TravelLedgerUiState,
             }
         }
         if (showRemove) {
-            HorizontalDivider(color = OguriTheme.colors.borderSubtle)
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 TravelTextButton(onClick = { revision = ledger.revision; confirmRemove = true }, enabled = state.canWrite) {
                     Text(stringResource(Res.string.ledger_budget_remove), color = OguriTheme.colors.orange)
@@ -168,7 +167,7 @@ internal fun LedgerBudgetSheet(ledger: TravelLedger, state: TravelLedgerUiState,
                     actions.saveBudget(revision, value)
                 }
             },
-            showDivider = !showRemove,
+            showDivider = false,
             topPadding = if (keyboardVisible) 8.dp else 12.dp,
             bottomPadding = if (keyboardVisible) 8.dp else 20.dp,
         ) { Text(stringResource(if (state.saving) Res.string.ledger_saving else Res.string.ledger_save)) }

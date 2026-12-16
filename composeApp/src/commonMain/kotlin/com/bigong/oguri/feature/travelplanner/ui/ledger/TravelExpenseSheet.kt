@@ -209,7 +209,6 @@ internal fun TravelExpenseSheet(
         }
         val showDelete = editor.base != null && !keyboardVisible
         if (showDelete) {
-            HorizontalDivider(color = OguriTheme.colors.borderSubtle)
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 TravelTextButton(onClick = { deleteConfirmation = true }, enabled = !frozen && editor.conflict == null) {
                     Text(stringResource(Res.string.ledger_delete), color = OguriTheme.colors.orange)
@@ -219,7 +218,7 @@ internal fun TravelExpenseSheet(
         TravelBottomAction(
             enabled = !frozen && editor.canSave && editor.conflict == null,
             onClick = { actions.saveExpense(false) },
-            showDivider = !showDelete,
+            showDivider = false,
             topPadding = if (keyboardVisible) 8.dp else 12.dp,
             bottomPadding = if (keyboardVisible) 8.dp else 20.dp,
         ) { Text(stringResource(if (state.saving) Res.string.ledger_saving else Res.string.ledger_save)) }
@@ -432,7 +431,6 @@ private fun ItineraryExpensePicker(
                     }
                     groups.forEach { (day, visits) ->
                         item(key = "day-$day") {
-                            HorizontalDivider()
                             val label = if (day in 1..plan.summary.details.dates.dayCount) {
                                 ledgerDayLabel(TravelLedgerDay(TravelLedgerDayKind.TRIP_DAY, plan.summary.details.dates.dateOn(day).toString(), day))
                             } else stringResource(Res.string.ledger_date_unassigned)
