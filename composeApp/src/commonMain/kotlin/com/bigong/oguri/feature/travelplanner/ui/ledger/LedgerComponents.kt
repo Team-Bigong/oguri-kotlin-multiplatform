@@ -106,6 +106,8 @@ internal fun TravelExpenseCategory.icon(): DrawableResource = when (this) {
 internal fun LedgerCard(
     modifier: Modifier = Modifier,
     emphasized: Boolean = false,
+    contentPadding: PaddingValues = PaddingValues(16.dp),
+    verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(6.dp),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = OguriTheme.colors
@@ -113,8 +115,8 @@ internal fun LedgerCard(
     Column(
         modifier.background(if (emphasized) colors.mintContainer else colors.surfaceCard, shape)
             .border(1.dp, if (emphasized) colors.mint.copy(alpha = 0.35f) else colors.borderSubtle, shape)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+            .padding(contentPadding),
+        verticalArrangement = verticalArrangement,
         content = content,
     )
 }

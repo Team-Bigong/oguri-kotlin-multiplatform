@@ -1,6 +1,7 @@
 package com.bigong.oguri.feature.travelplanner.ui.ledger
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -14,6 +15,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -34,29 +36,48 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun LedgerBudgetCard(ledger: TravelLedger, editable: Boolean, onBudget: () -> Unit) {
     val budget = ledger.budget
-    LedgerCard(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    val limit = budget.limitKrw
+    val budgetLabelStyle = OguriTheme.typography.labelSmall
+    LedgerCard(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(start = 17.dp, top = 9.dp, end = 17.dp, bottom = 17.dp),
+        verticalArrangement = Arrangement.Top,
+    ) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 30.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             LedgerMuted(stringResource(Res.string.ledger_total), Modifier.weight(1f))
             if (editable) {
-                TravelTextButton(onClick = onBudget) {
+                Box(
+                    modifier = Modifier.widthIn(min = 48.dp).heightIn(min = 30.dp)
+                        .clickable(role = Role.Button, onClick = onBudget)
+                        .padding(start = 8.dp),
+                    contentAlignment = Alignment.CenterEnd,
+                ) {
                     Text(
-                        stringResource(if (budget.limitKrw == null) Res.string.ledger_budget_set else Res.string.ledger_budget_edit),
-                        style = OguriTheme.typography.caption, color = OguriTheme.colors.success,
+                        text = stringResource(if (limit == null) Res.string.ledger_budget_add else Res.string.ledger_budget_edit),
+                        style = budgetLabelStyle,
+                        color = OguriTheme.colors.success,
                     )
                 }
             }
         }
         LedgerAmount(ledger.totalSpentKrw)
-        val limit = budget.limitKrw
         if (limit != null) {
-            Spacer(Modifier.height(3.dp))
+            Spacer(Modifier.height(12.dp))
             val over = budget.exceededKrw > 0
             LedgerProgress((budget.includedSpentKrw.toDouble() / limit).toFloat(), over, Modifier.fillMaxWidth())
+            Spacer(Modifier.height(10.dp))
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                LedgerMuted(stringResource(Res.string.ledger_budget, ledgerWon(limit)))
+                Text(
+                    text = stringResource(Res.string.ledger_budget, ledgerWon(limit)),
+                    style = budgetLabelStyle,
+                    color = OguriTheme.colors.textTertiary,
+                )
                 val feedback = if (over) stringResource(Res.string.ledger_budget_exceeded, ledgerWon(budget.exceededKrw))
                 else stringResource(Res.string.ledger_budget_left, ledgerWon(budget.remainingKrw ?: 0))
-                Text(feedback, style = OguriTheme.typography.caption, color = if (over) OguriTheme.colors.orange else OguriTheme.colors.success)
+                Text(feedback, style = budgetLabelStyle, color = if (over) OguriTheme.colors.orange else OguriTheme.colors.success)
             }
         }
     }

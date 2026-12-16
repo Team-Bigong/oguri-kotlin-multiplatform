@@ -67,6 +67,7 @@
     <string name="ledger_foreign_amount">%1$s%2$s</string>
     <string name="ledger_budget">예산 %1$s</string>
     <string name="ledger_budget_set">예산 설정</string>
+    <string name="ledger_budget_add">예산 추가</string>
     <string name="ledger_budget_edit">예산 수정</string>
     <string name="ledger_budget_total">여행 전체 예산</string>
     <string name="ledger_budget_left">남은 예산 %1$s</string>

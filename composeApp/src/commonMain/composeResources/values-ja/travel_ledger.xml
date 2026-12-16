@@ -67,6 +67,7 @@
     <string name="ledger_foreign_amount">%1$s%2$s</string>
     <string name="ledger_budget">予算 %1$s</string>
     <string name="ledger_budget_set">予算を設定</string>
+    <string name="ledger_budget_add">予算を追加</string>
     <string name="ledger_budget_edit">予算を編集</string>
     <string name="ledger_budget_total">旅行全体の予算</string>
     <string name="ledger_budget_left">残りの予算 %1$s</string>

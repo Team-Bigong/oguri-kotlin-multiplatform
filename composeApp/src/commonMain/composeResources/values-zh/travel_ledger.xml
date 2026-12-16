@@ -67,6 +67,7 @@
     <string name="ledger_foreign_amount">%1$s %2$s</string>
     <string name="ledger_budget">预算 %1$s</string>
     <string name="ledger_budget_set">设置预算</string>
+    <string name="ledger_budget_add">添加预算</string>
     <string name="ledger_budget_edit">编辑预算</string>
     <string name="ledger_budget_total">旅行总预算</string>
     <string name="ledger_budget_left">剩余预算 %1$s</string>

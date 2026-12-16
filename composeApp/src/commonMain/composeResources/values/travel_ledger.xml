@@ -67,6 +67,7 @@
     <string name="ledger_foreign_amount">%1$s %2$s</string>
     <string name="ledger_budget">Budget %1$s</string>
     <string name="ledger_budget_set">Set budget</string>
+    <string name="ledger_budget_add">Add budget</string>
     <string name="ledger_budget_edit">Edit budget</string>
     <string name="ledger_budget_total">Total trip budget</string>
     <string name="ledger_budget_left">%1$s left</string>
