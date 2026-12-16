@@ -56,8 +56,6 @@
     <string name="ledger_use_saved">使用已保存内容</string>
     <string name="ledger_use_mine">保存我的修改</string>
     <string name="ledger_changed">账本已更新，请查看最新内容</string>
-    <string name="ledger_discard">不保存就关闭吗？</string>
-    <string name="ledger_discard_message">你输入的内容将不会保存。</string>
     <string name="ledger_offline">离线 · 显示上次确认的记录</string>
     <string name="ledger_unavailable">无法查看这本账本</string>
     <string name="ledger_load_failed">无法加载账本</string>

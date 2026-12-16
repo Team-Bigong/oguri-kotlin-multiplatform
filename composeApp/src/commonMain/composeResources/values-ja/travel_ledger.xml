@@ -56,8 +56,6 @@
     <string name="ledger_use_saved">保存された内容を使う</string>
     <string name="ledger_use_mine">自分の入力を保存</string>
     <string name="ledger_changed">家計簿が更新されました。最新の内容を確認してください</string>
-    <string name="ledger_discard">保存せずに閉じますか？</string>
-    <string name="ledger_discard_message">入力内容は保存されません。</string>
     <string name="ledger_offline">オフライン · 最後に確認した内容です</string>
     <string name="ledger_unavailable">この家計簿を表示できません</string>
     <string name="ledger_load_failed">家計簿を読み込めませんでした</string>

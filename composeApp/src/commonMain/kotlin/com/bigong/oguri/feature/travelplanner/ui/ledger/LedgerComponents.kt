@@ -203,7 +203,6 @@ internal fun LedgerConfirm(
     confirm: String,
     onClose: () -> Unit,
     onConfirm: () -> Unit,
-    primaryFirst: Boolean = false,
     destructive: Boolean = false,
 ) {
     val colors = OguriTheme.colors
@@ -212,13 +211,12 @@ internal fun LedgerConfirm(
         titleText = title,
         messageText = message,
         confirmButtonText = confirm,
-        cancelButtonText = stringResource(if (primaryFirst) Res.string.travel_search_close else Res.string.travel_cancel),
+        cancelButtonText = stringResource(Res.string.travel_cancel),
         onDismissRequest = onClose,
         onConfirmClick = onConfirm,
         onCancelClick = onClose,
         iconTint = if (destructive) colors.orange else colors.mint,
         messageColor = if (destructive) colors.orange else colors.textSecondary,
-        primaryFirst = primaryFirst,
     )
 }
 

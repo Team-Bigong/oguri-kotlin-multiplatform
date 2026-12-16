@@ -56,8 +56,6 @@
     <string name="ledger_use_saved">저장된 내용 쓰기</string>
     <string name="ledger_use_mine">내 입력으로 저장</string>
     <string name="ledger_changed">가계부가 바뀌었어요. 최신 내역을 확인해 주세요</string>
-    <string name="ledger_discard">저장하지 않고 닫을까요?</string>
-    <string name="ledger_discard_message">입력한 내용은 저장되지 않아요.</string>
     <string name="ledger_offline">오프라인 · 마지막으로 확인한 내역이에요</string>
     <string name="ledger_unavailable">이 가계부를 볼 수 없어요</string>
     <string name="ledger_load_failed">정보를 불러오지 못했어요</string>

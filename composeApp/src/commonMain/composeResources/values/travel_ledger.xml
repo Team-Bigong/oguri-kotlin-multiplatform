@@ -56,8 +56,6 @@
     <string name="ledger_use_saved">Use saved version</string>
     <string name="ledger_use_mine">Save my changes</string>
     <string name="ledger_changed">The ledger changed. Check the latest details.</string>
-    <string name="ledger_discard">Close without saving?</string>
-    <string name="ledger_discard_message">Your changes will be lost.</string>
     <string name="ledger_offline">Offline · Last confirmed expenses</string>
     <string name="ledger_unavailable">This ledger is unavailable.</string>
     <string name="ledger_load_failed">Could not load the ledger.</string>

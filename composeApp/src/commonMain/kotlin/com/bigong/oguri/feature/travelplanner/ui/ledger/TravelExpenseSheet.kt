@@ -20,7 +20,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.bigong.oguri.core.designsystem.OguriTheme
-import com.bigong.oguri.core.ui.component.ConfirmAlertDialog
 import com.bigong.oguri.core.util.extension.noRippleClickable
 import com.bigong.oguri.domain.model.TravelExpense
 import com.bigong.oguri.domain.model.TravelExpenseCategory
@@ -224,16 +223,9 @@ internal fun TravelExpenseSheet(
         ) { Text(stringResource(if (state.saving) Res.string.ledger_saving else Res.string.ledger_save)) }
     }
     if (discardConfirmation) {
-        val keep = { discardConfirmation = false }
-        ConfirmAlertDialog(
-            iconResource = Res.drawable.ic_alert,
-            titleText = stringResource(Res.string.ledger_discard),
-            messageText = stringResource(Res.string.ledger_discard_message),
-            confirmButtonText = stringResource(Res.string.travel_keep_writing),
-            cancelButtonText = stringResource(Res.string.travel_search_close),
-            onDismissRequest = keep, onConfirmClick = keep,
-            onCancelClick = { discardConfirmation = false; actions.closeEditor() },
-            primaryFirst = true,
+        TravelDiscardConfirmation(
+            onDiscard = { discardConfirmation = false; actions.closeEditor() },
+            onKeep = { discardConfirmation = false },
         )
     }
     editor.base?.takeIf { deleteConfirmation }?.let { expense ->
