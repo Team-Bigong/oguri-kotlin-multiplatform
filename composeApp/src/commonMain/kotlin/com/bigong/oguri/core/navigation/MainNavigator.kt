@@ -174,6 +174,10 @@ class MainNavigator(
         navHostController.navigate(RouteModel.TravelMembers(planId, startDate, endDate)) { launchSingleTop = true }
     }
 
+    fun navigateToTravelLedger(planId: String) {
+        navHostController.navigate(RouteModel.TravelLedger(planId)) { launchSingleTop = true }
+    }
+
     fun showTravelDay(dayNumber: Int) {
         navHostController.previousBackStackEntry?.savedStateHandle?.set(TRAVEL_DAY_REQUEST, dayNumber)
         popBackStack()
@@ -257,6 +261,7 @@ class MainNavigator(
             is RouteModel.WebDocument,
             is RouteModel.TravelPlan,
             is RouteModel.TravelMembers,
+            is RouteModel.TravelLedger,
             is RouteModel.CreateTravelPlan,
             -> {
                 navHostController.navigate(routeModel)

@@ -49,6 +49,7 @@ fun ConfirmAlertDialog(
     onCancelClick: () -> Unit,
     iconTint: androidx.compose.ui.graphics.Color = Orange50,
     messageColor: androidx.compose.ui.graphics.Color = Orange50,
+    primaryFirst: Boolean = false,
 ) {
     Dialog(
         onDismissRequest = onDismissRequest,
@@ -97,6 +98,7 @@ fun ConfirmAlertDialog(
                 }
 
                 DialogActionRow(
+                    primaryFirst = primaryFirst,
                     modifier = Modifier.padding(top = if (messageText.isNotBlank()) 18.dp else 14.dp),
                     secondaryAction = {
                         Box(
@@ -145,13 +147,19 @@ internal fun DialogActionRow(
     modifier: Modifier = Modifier,
     horizontalSpacing: Dp = 12.dp,
     verticalAlignment: Alignment.Vertical = Alignment.Top,
+    primaryFirst: Boolean = false,
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(horizontalSpacing),
         verticalAlignment = verticalAlignment,
     ) {
-        secondaryAction()
-        primaryAction()
+        if (primaryFirst) {
+            primaryAction()
+            secondaryAction()
+        } else {
+            secondaryAction()
+            primaryAction()
+        }
     }
 }
