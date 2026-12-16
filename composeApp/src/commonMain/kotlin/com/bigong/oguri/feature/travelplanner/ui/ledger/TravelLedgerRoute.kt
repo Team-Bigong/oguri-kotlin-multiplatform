@@ -1,5 +1,6 @@
 package com.bigong.oguri.feature.travelplanner.ui.ledger
 
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -12,6 +13,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.bigong.oguri.core.ui.component.OguriSnackBarType
 import com.bigong.oguri.core.ui.component.showOguriSnackbar
 import com.bigong.oguri.feature.travelplanner.ui.ledger.model.LedgerNotice
+import com.bigong.oguri.feature.travelplanner.ui.ledger.model.LedgerPage
 import com.bigong.oguri.domain.model.TravelLedgerFailure
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -23,11 +25,12 @@ import oguri.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.getString
 
 @Composable
-internal fun TravelLedgerRoute(
+internal fun ColumnScope.TravelLedgerRoute(
     planId: String,
     viewModel: TravelLedgerViewModel,
     snackbar: SnackbarHostState,
-    onBack: () -> Unit,
+    page: LedgerPage,
+    onOpenPage: (LedgerPage) -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -54,7 +57,7 @@ internal fun TravelLedgerRoute(
     }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     TravelLedgerScreen(
-        state, LedgerActions(
+        state, page, onOpenPage, LedgerActions(
             retryLoad = { viewModel.retryLoad(planId) },
             openEditor = { expense, day -> viewModel.openExpense(planId, expense, day) },
             closeEditor = viewModel::closeExpense,
@@ -74,7 +77,6 @@ internal fun TravelLedgerRoute(
             cancelCompletion = { revision, id -> viewModel.cancelCompletion(planId, revision, id) },
             copied = { scope.launch { snackbar.showOguriSnackbar(getString(Res.string.ledger_copied), OguriSnackBarType.SUCCESS) } },
         ),
-        onBack,
     )
 }
 

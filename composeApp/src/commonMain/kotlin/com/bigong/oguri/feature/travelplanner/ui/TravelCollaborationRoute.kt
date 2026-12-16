@@ -87,7 +87,6 @@ import oguri.composeapp.generated.resources.ic_travel_row_arrow
 import oguri.composeapp.generated.resources.ledger_leave_load_failed
 import oguri.composeapp.generated.resources.ledger_leave_payable
 import oguri.composeapp.generated.resources.ledger_leave_receivable
-import oguri.composeapp.generated.resources.ledger_title
 import oguri.composeapp.generated.resources.travel_accept_ownership
 import oguri.composeapp.generated.resources.travel_apply
 import oguri.composeapp.generated.resources.travel_cancel
@@ -127,7 +126,6 @@ private sealed interface TravelManagementPage {
 internal fun TravelMembersRoute(
     cityViewModel: TravelPlannerViewModel,
     ledgerViewModel: TravelLedgerViewModel,
-    onOpenLedger: () -> Unit,
     planId: String,
     viewModel: TravelCollaborationViewModel,
     onBack: () -> Unit,
@@ -326,8 +324,6 @@ internal fun TravelMembersRoute(
                     Spacer(Modifier.height(8.dp))
                     HorizontalDivider(color = colors.borderSubtle)
                     TravelManagementRow(stringResource(Res.string.travel_trip_info), !state.busy) { viewModel.loadDetails(planId) }
-                    HorizontalDivider(color = colors.borderSubtle)
-                    TravelManagementRow(stringResource(Res.string.ledger_title), !state.busy && !checkingLedger, onClick = onOpenLedger)
                     HorizontalDivider(color = colors.borderSubtle)
                     Spacer(Modifier.height(24.dp))
                     HorizontalDivider(color = colors.borderSubtle)

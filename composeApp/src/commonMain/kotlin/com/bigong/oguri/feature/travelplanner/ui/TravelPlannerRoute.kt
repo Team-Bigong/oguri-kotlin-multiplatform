@@ -1,5 +1,6 @@
 package com.bigong.oguri.feature.travelplanner.ui
 
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.runtime.LaunchedEffect
@@ -7,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.intl.Locale
 import androidx.lifecycle.Lifecycle
@@ -21,6 +23,10 @@ import com.bigong.oguri.feature.travelplanner.ui.component.TravelOverviewSheet
 import com.bigong.oguri.feature.travelplanner.ui.component.TravelLodgingAdditionDialog
 import com.bigong.oguri.feature.travelplanner.ui.component.TravelPlaceSearchSheet
 import com.bigong.oguri.feature.travelplanner.ui.component.TravelSignInRequired
+import com.bigong.oguri.feature.travelplanner.ui.ledger.TravelLedgerRoute
+import com.bigong.oguri.feature.travelplanner.ui.ledger.TravelLedgerViewModel
+import com.bigong.oguri.feature.travelplanner.ui.ledger.model.LedgerPage
+import com.bigong.oguri.feature.travelplanner.ui.model.TravelPlanTab
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
@@ -103,6 +109,8 @@ internal fun CreateTravelPlanRoute(
 internal fun TravelPlanRoute(
     viewModel: TravelPlannerViewModel,
     collaborationViewModel: TravelCollaborationViewModel,
+    ledgerViewModel: TravelLedgerViewModel,
+    snackbarHostState: SnackbarHostState,
     planId: String,
     requestedDay: StateFlow<Int?>,
     onDayConsumed: () -> Unit,
@@ -116,6 +124,8 @@ internal fun TravelPlanRoute(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val changesState by collaborationViewModel.state.collectAsStateWithLifecycle()
     var showOverview by remember(planId) { mutableStateOf(false) }
+    var selectedTab by rememberSaveable(planId) { mutableStateOf(TravelPlanTab.ITINERARY.name) }
+    var ledgerPage by rememberSaveable(planId) { mutableStateOf(LedgerPage.LEDGER.name) }
     var overviewRetry by remember(planId) { mutableIntStateOf(0) }
     LaunchedEffect(viewModel, planId, changesState.failure) {
         if (changesState.failure == TravelPlanFailure.UNAVAILABLE) viewModel.forgetUnavailablePlan(planId)
@@ -128,6 +138,7 @@ internal fun TravelPlanRoute(
     LaunchedEffect(dayOverride, plan?.summary?.id) {
         val day = dayOverride
         if (day != null && plan != null) {
+            selectedTab = TravelPlanTab.ITINERARY.name
             if (day in 1..plan.summary.details.dates.dayCount) viewModel.selectDay(day)
             onDayConsumed()
         }
@@ -195,6 +206,19 @@ internal fun TravelPlanRoute(
     }
     TravelPlanScreen(
         state = state,
+        selectedTab = TravelPlanTab.valueOf(selectedTab),
+        onSelectTab = { selectedTab = it.name },
+        ledgerPage = LedgerPage.valueOf(ledgerPage),
+        onCloseLedgerPage = { ledgerPage = LedgerPage.LEDGER.name },
+        ledger = {
+            TravelLedgerRoute(
+                planId = planId,
+                viewModel = ledgerViewModel,
+                snackbar = snackbarHostState,
+                page = LedgerPage.valueOf(ledgerPage),
+                onOpenPage = { ledgerPage = it.name },
+            )
+        },
         referenceCoordinates = referenceCoordinates,
         onBack = onBack,
         onOpenPlans = onOpenPlans,

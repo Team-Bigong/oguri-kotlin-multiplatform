@@ -455,9 +455,6 @@ private val travelRouteNames: Set<String> =
         RouteModel.TravelMembers
             .serializer()
             .descriptor.serialName,
-        RouteModel.TravelLedger
-            .serializer()
-            .descriptor.serialName,
         RouteModel.TravelLogin
             .serializer()
             .descriptor.serialName,

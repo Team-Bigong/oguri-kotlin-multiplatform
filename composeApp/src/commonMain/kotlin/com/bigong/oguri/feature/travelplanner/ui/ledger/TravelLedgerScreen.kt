@@ -5,8 +5,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -30,6 +32,7 @@ import com.bigong.oguri.feature.travelplanner.ui.TravelPlansEmpty
 import com.bigong.oguri.feature.travelplanner.ui.component.*
 import com.bigong.oguri.feature.travelplanner.ui.ledger.model.*
 import oguri.composeapp.generated.resources.*
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -54,58 +57,61 @@ internal class LedgerActions(
     val copied: () -> Unit,
 )
 
-private enum class LedgerPage { LEDGER, STATISTICS, SETTLEMENT }
+internal fun LedgerPage.title(): StringResource = when (this) {
+    LedgerPage.LEDGER -> Res.string.ledger_title
+    LedgerPage.STATISTICS -> Res.string.ledger_statistics
+    LedgerPage.SETTLEMENT -> Res.string.ledger_settlement
+}
 
 @Composable
-internal fun TravelLedgerScreen(state: TravelLedgerUiState, actions: LedgerActions, onBack: () -> Unit) {
+internal fun ColumnScope.TravelLedgerScreen(
+    state: TravelLedgerUiState,
+    page: LedgerPage,
+    onOpenPage: (LedgerPage) -> Unit,
+    actions: LedgerActions,
+) {
     val ledger = state.ledger
-    var page by rememberSaveable { mutableStateOf(LedgerPage.LEDGER.name) }
-    var selected by remember { mutableStateOf<TravelLedgerDay?>(null) }
+    val expensesListState = rememberLazyListState()
+    var selectedFilter by rememberSaveable { mutableStateOf<String?>(null) }
     var budgetVisible by rememberSaveable { mutableStateOf(false) }
-    val back = { if (page == LedgerPage.LEDGER.name) onBack() else page = LedgerPage.LEDGER.name }
-    PlatformBackHandler(enabled = page != LedgerPage.LEDGER.name && state.editor == null && !budgetVisible, onBack = back)
-    val currentPage = LedgerPage.valueOf(page)
-    val title = when (currentPage) {
-        LedgerPage.LEDGER -> Res.string.ledger_title
-        LedgerPage.STATISTICS -> Res.string.ledger_statistics
-        LedgerPage.SETTLEMENT -> Res.string.ledger_settlement
-    }
-    TravelPlannerPage(title = stringResource(title), onBack = back, showTopDivider = false) {
-        when {
-            ledger == null && state.loading -> LedgerSkeleton()
-            ledger == null && state.failure == TravelLedgerFailure.UNAVAILABLE -> TravelPlansEmpty(
-                Res.drawable.img_oguri_empty, stringResource(Res.string.ledger_load_description),
-                stringResource(Res.string.travel_back), onBack, stringResource(Res.string.ledger_unavailable), Modifier.weight(1f),
-            )
-            ledger == null -> TravelPlansEmpty(
-                Res.drawable.img_oguri_empty, stringResource(Res.string.ledger_load_description),
-                stringResource(Res.string.ledger_retry), actions.retryLoad, stringResource(Res.string.ledger_load_failed), Modifier.weight(1f),
-            )
-            else -> {
-                if (state.offline) {
-                    Row(
-                        Modifier.fillMaxWidth().background(OguriTheme.colors.backgroundTertiary).padding(horizontal = 20.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(painterResource(Res.drawable.ic_travel_offline), null, Modifier.size(18.dp))
-                        LedgerMuted(stringResource(Res.string.ledger_offline), Modifier.weight(1f).padding(start = 6.dp))
-                        TravelTextButton(onClick = actions.retryLoad, enabled = !state.loading) { Text(stringResource(Res.string.travel_retry)) }
-                    }
+    PlatformBackHandler(
+        enabled = page != LedgerPage.LEDGER && state.editor == null && !budgetVisible,
+        onBack = { onOpenPage(LedgerPage.LEDGER) },
+    )
+    when {
+        ledger == null && state.loading -> LedgerSkeleton()
+        ledger == null && state.failure == TravelLedgerFailure.UNAVAILABLE -> TravelPlansEmpty(
+            Res.drawable.img_oguri_empty, stringResource(Res.string.ledger_load_description),
+            stringResource(Res.string.ledger_retry), actions.retryLoad, stringResource(Res.string.ledger_unavailable), Modifier.weight(1f),
+        )
+        ledger == null -> TravelPlansEmpty(
+            Res.drawable.img_oguri_empty, stringResource(Res.string.ledger_load_description),
+            stringResource(Res.string.ledger_retry), actions.retryLoad, stringResource(Res.string.ledger_load_failed), Modifier.weight(1f),
+        )
+        else -> {
+            if (state.offline) {
+                Row(
+                    Modifier.fillMaxWidth().background(OguriTheme.colors.backgroundTertiary).padding(horizontal = 20.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(painterResource(Res.drawable.ic_travel_offline), null, Modifier.size(18.dp))
+                    LedgerMuted(stringResource(Res.string.ledger_offline), Modifier.weight(1f).padding(start = 6.dp))
+                    TravelTextButton(onClick = actions.retryLoad, enabled = !state.loading) { Text(stringResource(Res.string.travel_retry)) }
                 }
-                if (state.pending != null && state.editor == null && !budgetVisible && !state.saving) {
-                    TravelIssueCard(
-                        stringResource(Res.string.ledger_pending), Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
-                        onRetry = actions.retryPending.takeUnless { state.offline },
-                    )
-                }
-                when (currentPage) {
-                    LedgerPage.LEDGER -> LedgerExpensesPage(
-                        ledger, state, selected, { selected = it }, { budgetVisible = true },
-                        { page = LedgerPage.STATISTICS.name }, { page = LedgerPage.SETTLEMENT.name }, actions,
-                    )
-                    LedgerPage.STATISTICS -> LedgerStatisticsPage(ledger)
-                    LedgerPage.SETTLEMENT -> LedgerSettlementPage(ledger, state, actions)
-                }
+            }
+            if (state.pending != null && state.editor == null && !budgetVisible && !state.saving) {
+                TravelIssueCard(
+                    stringResource(Res.string.ledger_pending), Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                    onRetry = actions.retryPending.takeUnless { state.offline },
+                )
+            }
+            when (page) {
+                LedgerPage.LEDGER -> LedgerExpensesPage(
+                    ledger, state, selectedFilter, { selectedFilter = it }, expensesListState, { budgetVisible = true },
+                    { onOpenPage(LedgerPage.STATISTICS) }, { onOpenPage(LedgerPage.SETTLEMENT) }, actions,
+                )
+                LedgerPage.STATISTICS -> LedgerStatisticsPage(ledger)
+                LedgerPage.SETTLEMENT -> LedgerSettlementPage(ledger, state, actions)
             }
         }
     }
@@ -133,8 +139,9 @@ private fun ColumnScope.LedgerSkeleton() {
 private fun ColumnScope.LedgerExpensesPage(
     ledger: TravelLedger,
     state: TravelLedgerUiState,
-    selected: TravelLedgerDay?,
-    setSelected: (TravelLedgerDay?) -> Unit,
+    selectedFilter: String?,
+    onSelectFilter: (String?) -> Unit,
+    listState: LazyListState,
     onBudget: () -> Unit,
     onStatistics: () -> Unit,
     onSettlement: () -> Unit,
@@ -142,6 +149,8 @@ private fun ColumnScope.LedgerExpensesPage(
 ) {
     val colors = OguriTheme.colors
     val canEdit = state.canWrite && state.editor == null
+    val filters = remember(ledger.allStatistics.days) { ledger.filterDays() }
+    val visibleFilter = filters.firstOrNull { it.filterKey == selectedFilter }
     if (ledger.expenses.isEmpty() && state.undo.isEmpty() && ledger.budget.limitKrw == null && !state.offline) {
         if (state.canWrite) {
             TravelPlansEmpty(
@@ -155,8 +164,6 @@ private fun ColumnScope.LedgerExpensesPage(
             }
         }
     } else {
-        val filters = remember(ledger.allStatistics.days) { ledger.filterDays() }
-        val visibleFilter = selected?.takeIf { it in filters }
         val grouped = remember(ledger.expenses, state.undo) {
             val rows = ledger.expenses.map { LedgerRow(it, null) }.toMutableList()
             state.undo.sortedBy { it.removedIndex }.forEach { undo ->
@@ -166,7 +173,8 @@ private fun ColumnScope.LedgerExpensesPage(
         }
         val visible = grouped.filterKeys { day -> visibleFilter == null || day == visibleFilter }
         LazyColumn(
-            Modifier.weight(1f).fillMaxWidth(),
+            state = listState,
+            modifier = Modifier.weight(1f).fillMaxWidth(),
             contentPadding = PaddingValues(top = 12.dp, bottom = 4.dp),
         ) {
             item(key = "summary") {
@@ -181,10 +189,10 @@ private fun ColumnScope.LedgerExpensesPage(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     item {
-                        TravelChoiceChip(stringResource(Res.string.ledger_all), visibleFilter == null, true, { setSelected(null) })
+                        TravelChoiceChip(stringResource(Res.string.ledger_all), visibleFilter == null, true, { onSelectFilter(null) })
                     }
-                    items(filters, key = { it.date ?: "before" }) { day ->
-                        TravelChoiceChip(ledgerDayLabel(day, short = true), visibleFilter == day, true, { setSelected(day) })
+                    items(filters, key = { it.filterKey }) { day ->
+                        TravelChoiceChip(ledgerDayLabel(day, short = true), visibleFilter == day, true, { onSelectFilter(day.filterKey) })
                     }
                 }
             }
@@ -223,7 +231,7 @@ private fun ColumnScope.LedgerExpensesPage(
             }
         }
     }
-    TravelBottomAction(enabled = state.canWrite, onClick = { actions.openEditor(null, selected) }) {
+    TravelBottomAction(enabled = state.canWrite, onClick = { actions.openEditor(null, visibleFilter) }) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -233,6 +241,8 @@ private fun ColumnScope.LedgerExpensesPage(
         }
     }
 }
+
+private val TravelLedgerDay.filterKey: String get() = date ?: "before"
 
 private data class LedgerRow(val expense: TravelExpense, val undo: ExpenseUndo?)
 
