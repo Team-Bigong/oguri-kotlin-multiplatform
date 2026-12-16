@@ -3,6 +3,7 @@ package com.bigong.oguri.feature.travelplanner.ui
 import com.bigong.oguri.domain.model.*
 import com.bigong.oguri.domain.repository.*
 import com.bigong.oguri.feature.travelplanner.ui.ledger.TravelLedgerViewModel
+import com.bigong.oguri.feature.travelplanner.ui.ledger.model.acceptsLedgerAmount
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -101,6 +102,17 @@ class TravelManagementAccessTest {
         assertNull(viewModel.state.value.ledger)
         assertNull(viewModel.state.value.editor)
         assertEquals(TravelLedgerFailure.UNAVAILABLE, viewModel.state.value.failure)
+    }
+
+    @Test
+    fun ledgerAmountOnlyAcceptsDecimalsTheCurrencyUses() {
+        assertTrue(acceptsLedgerAmount("13200", "1320", scale = 0))
+        assertFalse(acceptsLedgerAmount("13200.", "13200", scale = 0))
+        assertTrue(acceptsLedgerAmount("12.50", "12.5", scale = 2))
+        assertFalse(acceptsLedgerAmount("12.505", "12.50", scale = 2))
+        assertFalse(acceptsLedgerAmount("1.2.", "1.2", scale = 2))
+        assertTrue(acceptsLedgerAmount("12.5", "12.50", scale = 0))
+        assertTrue(acceptsLedgerAmount("12.5", "12.", scale = null))
     }
 
     @Test

@@ -245,10 +245,11 @@ private fun ExpenseAmountField(
     onRateRetry: () -> Unit,
 ) {
     val draft = editor.draft
+    val amountScale = editor.rate?.minorUnitScale
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         OutlinedTextField(
             draft.amount,
-            { value -> if (value.length <= 20 && value.count { it == '.' } <= 1 && value.all { it in '0'..'9' || it == '.' }) onAmount(value) },
+            { value -> if (acceptsLedgerAmount(value, draft.amount, amountScale)) onAmount(value) },
             Modifier.fillMaxWidth(),
             enabled = enabled,
             singleLine = true,
@@ -256,7 +257,7 @@ private fun ExpenseAmountField(
             placeholder = { Text("0") },
             textStyle = OguriTheme.typography.cardTitle,
             visualTransformation = LedgerAmountGrouping,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            keyboardOptions = KeyboardOptions(keyboardType = if (amountScale == 0) KeyboardType.Number else KeyboardType.Decimal),
             trailingIcon = {
                 TravelTextButton(onClick = onCurrency, enabled = enabled) {
                     Text(stringResource(Res.string.ledger_currency_choice, ledgerCurrencyName(draft.currency), draft.currency))
@@ -368,17 +369,21 @@ private fun ItineraryExpensePicker(
                 var mapFailed by remember(scene) { mutableStateOf(false) }
                 val mapVisible = scene.markers.isNotEmpty() && !mapFailed
                 val visitsById = remember(plan) { plan.visits.associateBy { it.id } }
-                val nameFallback = stringResource(Res.string.ledger_from_itinerary)
-                val chooseVisit: (TravelVisit) -> Unit = { visit ->
-                    onSelect(visit, state.places[visit.details.googlePlaceId]?.name ?: visit.details.name ?: nameFallback)
-                }
+                val visitNames = groups.flatMap { (_, visits) ->
+                    visits.mapIndexed { index, visit ->
+                        visit.id to (
+                            state.places[visit.details.googlePlaceId]?.name ?: visit.details.name
+                                ?: stringResource(Res.string.travel_visit_fallback, index + 1)
+                        )
+                    }
+                }.toMap()
                 LazyColumn(Modifier.fillMaxSize().padding(horizontal = 20.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
                     item {
                         LedgerMuted(stringResource(Res.string.ledger_places, plan.visits.size), Modifier.padding(bottom = 8.dp))
                         if (mapVisible) {
                             PlatformTravelMap(
                                 scene = scene, viewportRequest = 1, focusedVisitId = selected,
-                                onMarkerClick = { id -> visitsById[id]?.let(chooseVisit) },
+                                onMarkerClick = { id -> visitsById[id]?.let { onSelect(it, visitNames.getValue(id)) } },
                                 onUnavailable = { mapFailed = true },
                                 modifier = Modifier.fillMaxWidth().height(168.dp).clip(RoundedCornerShape(8.dp)),
                             )
@@ -403,8 +408,7 @@ private fun ItineraryExpensePicker(
                             Text(label, Modifier.padding(vertical = 8.dp), style = OguriTheme.typography.cardSubtitle)
                         }
                         items(visits, key = { it.id }) { visit ->
-                            val name = state.places[visit.details.googlePlaceId]?.name ?: visit.details.name
-                                ?: stringResource(Res.string.travel_visit_fallback, visits.indexOf(visit) + 1)
+                            val name = visitNames.getValue(visit.id)
                             LedgerPickerRow(name, selected == visit.id, { onSelect(visit, name) }, leading = {
                                 TravelVisitNumber((visits.indexOf(visit) + 1).toString(), travelDayMarkerColors(day))
                             }) {

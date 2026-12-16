@@ -93,8 +93,16 @@ internal enum class LedgerNotice {
 }
 
 internal const val MAX_LEDGER_AMOUNT: Long = 1_000_000_000_000_000
+private const val MAX_LEDGER_AMOUNT_INPUT: Int = 20
 internal val WON_LEDGER_RATE: TravelLedgerRate = TravelLedgerRate("KRW", 0, "1")
 internal val LEDGER_CURRENCIES: List<String> = listOf("KRW", "USD", "VND", "JPY", "EUR", "THB", "TWD", "CNY", "PHP", "SGD", "IDR", "HKD", "GBP", "AUD", "CAD")
+
+/** Deletions always pass so an amount can be corrected after switching to a currency with fewer decimals. */
+internal fun acceptsLedgerAmount(value: String, previous: String, scale: Int?): Boolean {
+    if (value.length > MAX_LEDGER_AMOUNT_INPUT || value.count { it == '.' } > 1 || value.any { it !in '0'..'9' && it != '.' }) return false
+    if (scale == null || value.length < previous.length) return true
+    return if (scale == 0) '.' !in value else value.substringAfter('.', "").length <= scale
+}
 
 internal fun String.toMinorUnits(scale: Int): Long? {
     if (scale !in 0..4 || isEmpty()) return null
