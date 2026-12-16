@@ -43,6 +43,7 @@
     <string name="ledger_former_member">退出したメンバー</string>
     <string name="ledger_member">メンバー</string>
     <string name="ledger_paid_by">%1$sが支払い</string>
+    <string name="ledger_paid_by_me">自分が支払い</string>
     <string name="ledger_per_person">1人あたり%1$s</string>
     <string name="ledger_save">保存</string>
     <string name="ledger_saving">保存中…</string>

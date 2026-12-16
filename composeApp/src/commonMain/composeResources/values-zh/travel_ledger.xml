@@ -43,6 +43,7 @@
     <string name="ledger_former_member">已退出成员</string>
     <string name="ledger_member">成员</string>
     <string name="ledger_paid_by">%1$s 付款</string>
+    <string name="ledger_paid_by_me">我付款</string>
     <string name="ledger_per_person">每人 %1$s</string>
     <string name="ledger_save">保存</string>
     <string name="ledger_saving">保存中…</string>

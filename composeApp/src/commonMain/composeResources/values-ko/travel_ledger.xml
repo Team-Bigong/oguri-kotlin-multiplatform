@@ -43,6 +43,7 @@
     <string name="ledger_former_member">나간 멤버</string>
     <string name="ledger_member">멤버</string>
     <string name="ledger_paid_by">%1$s 결제</string>
+    <string name="ledger_paid_by_me">내가 결제</string>
     <string name="ledger_per_person">1인당 %1$s</string>
     <string name="ledger_save">저장</string>
     <string name="ledger_saving">저장 중…</string>

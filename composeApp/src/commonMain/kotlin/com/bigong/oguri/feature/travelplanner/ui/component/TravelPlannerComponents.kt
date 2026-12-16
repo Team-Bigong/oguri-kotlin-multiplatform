@@ -67,6 +67,7 @@ import oguri.composeapp.generated.resources.Res
 import oguri.composeapp.generated.resources.common_network_error_message
 import oguri.composeapp.generated.resources.travel_retry
 import oguri.composeapp.generated.resources.ic_travel_back
+import oguri.composeapp.generated.resources.ic_travel_offline
 import oguri.composeapp.generated.resources.travel_back
 import oguri.composeapp.generated.resources.travel_conflict_title
 import oguri.composeapp.generated.resources.travel_conflict_message
@@ -312,6 +313,19 @@ internal fun TravelInlineFailure(
         retryLabel = retryLabel,
         modifier = modifier,
     )
+}
+
+@Composable
+internal fun TravelOfflineBanner(message: String) {
+    val colors = OguriTheme.colors
+    Row(
+        Modifier.fillMaxWidth().background(colors.backgroundTertiary).heightIn(min = 42.dp).padding(horizontal = 20.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(painterResource(Res.drawable.ic_travel_offline), null, Modifier.size(18.dp), tint = colors.textTertiary)
+        Text(message, style = OguriTheme.typography.bodySmall, color = colors.textSecondary)
+    }
 }
 
 @Composable

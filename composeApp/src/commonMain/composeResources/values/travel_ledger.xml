@@ -43,6 +43,7 @@
     <string name="ledger_former_member">Former member</string>
     <string name="ledger_member">Member</string>
     <string name="ledger_paid_by">%1$s paid</string>
+    <string name="ledger_paid_by_me">I paid</string>
     <string name="ledger_per_person">%1$s per person</string>
     <string name="ledger_save">Save</string>
     <string name="ledger_saving">Saving…</string>

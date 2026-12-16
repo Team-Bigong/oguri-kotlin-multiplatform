@@ -89,16 +89,7 @@ internal fun ColumnScope.TravelLedgerScreen(
             stringResource(Res.string.ledger_retry), actions.retryLoad, stringResource(Res.string.ledger_load_failed), Modifier.weight(1f),
         )
         else -> {
-            if (state.offline) {
-                Row(
-                    Modifier.fillMaxWidth().background(OguriTheme.colors.backgroundTertiary).padding(horizontal = 20.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(painterResource(Res.drawable.ic_travel_offline), null, Modifier.size(18.dp))
-                    LedgerMuted(stringResource(Res.string.ledger_offline), Modifier.weight(1f).padding(start = 6.dp))
-                    TravelTextButton(onClick = actions.retryLoad, enabled = !state.loading) { Text(stringResource(Res.string.travel_retry)) }
-                }
-            }
+            if (state.offline) TravelOfflineBanner(stringResource(Res.string.ledger_offline))
             if (state.pending != null && state.editor == null && !budgetVisible && !state.saving) {
                 TravelIssueCard(
                     stringResource(Res.string.ledger_pending), Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
@@ -175,7 +166,7 @@ private fun ColumnScope.LedgerExpensesPage(
         LazyColumn(
             state = listState,
             modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(top = 12.dp, bottom = 4.dp),
+            contentPadding = PaddingValues(top = 16.dp, bottom = 4.dp),
         ) {
             item(key = "summary") {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -197,13 +188,16 @@ private fun ColumnScope.LedgerExpensesPage(
                 }
             }
             if (visible.isEmpty()) {
-                item { LedgerMuted(stringResource(Res.string.ledger_filter_empty), Modifier.padding(horizontal = 20.dp, vertical = 26.dp)) }
+                item { LedgerMuted(stringResource(if (visibleFilter == null) Res.string.ledger_empty_title else Res.string.ledger_filter_empty), Modifier.padding(horizontal = 20.dp, vertical = 26.dp)) }
             }
             visible.forEach { (day, rows) ->
                 item(key = "group-${day.date}") {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(ledgerDayLabel(day), Modifier.weight(1f), style = OguriTheme.typography.cardSubtitle)
-                        LedgerMuted(ledgerWon(rows.sumOf { if (it.undo == null) it.expense.amountKrw else 0L }))
+                        Text(
+                            ledgerWon(rows.sumOf { if (it.undo == null) it.expense.amountKrw else 0L }),
+                            style = OguriTheme.typography.bodySmall, color = colors.textTertiary,
+                        )
                     }
                 }
                 items(rows, key = { it.expense.id }) { row ->
@@ -282,18 +276,19 @@ private fun ExpenseRow(ledger: TravelLedger, expense: TravelExpense, editable: B
                     else Modifier,
                 )
                 .noRippleClickable(onClick = { if (revealed) revealed = false else onClick() }, enabled = editable)
-                .heightIn(min = 52.dp).padding(horizontal = 8.dp, vertical = 7.dp),
+                .heightIn(min = 56.dp).padding(horizontal = 8.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Box(Modifier.size(34.dp).background(colors.mintContainer, CircleShape), contentAlignment = Alignment.Center) {
-                Icon(painterResource(expense.category.icon()), null, Modifier.size(19.dp), tint = colors.success)
+            Box(Modifier.size(36.dp).background(colors.mintContainer, CircleShape), contentAlignment = Alignment.Center) {
+                Icon(painterResource(expense.category.icon()), null, Modifier.size(20.dp), tint = colors.success)
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(expense.description, style = OguriTheme.typography.cardSubtitle, color = colors.textPrimary)
                 val detail = listOfNotNull(
                     stringResource(expense.category.label()),
-                    stringResource(Res.string.ledger_paid_by, ledgerPerson(ledger, expense.payerId)),
+                    if (expense.payerId == ledger.currentMemberId) stringResource(Res.string.ledger_paid_by_me)
+                    else stringResource(Res.string.ledger_paid_by, ledgerPerson(ledger, expense.payerId)),
                     stringResource(Res.string.ledger_excluded).takeUnless { expense.includedInBudget },
                 )
                 LedgerMuted(detail.joinToString(" · "))

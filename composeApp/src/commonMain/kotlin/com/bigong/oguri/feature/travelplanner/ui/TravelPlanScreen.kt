@@ -106,6 +106,7 @@ import com.bigong.oguri.feature.travelplanner.ui.component.TravelIconButton
 import com.bigong.oguri.feature.travelplanner.ui.component.TravelInlineFailure
 import com.bigong.oguri.feature.travelplanner.ui.component.TravelLoadFailure
 import com.bigong.oguri.feature.travelplanner.ui.component.TravelLoading
+import com.bigong.oguri.feature.travelplanner.ui.component.TravelOfflineBanner
 import com.bigong.oguri.feature.travelplanner.ui.component.TravelPlanPane
 import com.bigong.oguri.feature.travelplanner.ui.component.TravelPlanTabs
 import com.bigong.oguri.feature.travelplanner.ui.component.TravelPlannerPage
@@ -156,7 +157,6 @@ import oguri.composeapp.generated.resources.travel_has_note
 import oguri.composeapp.generated.resources.travel_manage
 import oguri.composeapp.generated.resources.travel_move_down
 import oguri.composeapp.generated.resources.travel_move_up
-import oguri.composeapp.generated.resources.ic_travel_offline
 import oguri.composeapp.generated.resources.travel_offline_snapshot
 import oguri.composeapp.generated.resources.travel_order_cannot_reapply
 import oguri.composeapp.generated.resources.travel_order_matches
@@ -218,7 +218,6 @@ internal fun TravelPlanScreen(
     val plan = state.plan
     val failure = state.failure
     val loadingPlan = plan == null && (failure == null || (state.isLoading && failure == TravelPlanFailure.CONNECTION))
-    val offlineMessage = stringResource(Res.string.travel_offline_snapshot)
     val showsTabs = plan != null || loadingPlan || failure == TravelPlanFailure.CONNECTION
     val showsLedger = showsTabs && selectedTab == TravelPlanTab.LEDGER
     val ledgerDetail = ledgerPage.takeIf { showsLedger && it != LedgerPage.LEDGER }
@@ -290,13 +289,7 @@ internal fun TravelPlanScreen(
                 order.mapNotNull(byId::get)
             } ?: savedVisits
         val canEdit = !state.isSaving && !state.isLoading && !state.canRetrySave && !state.needsLatestPlan && !state.isOffline
-        if (state.isOffline) {
-            Row(Modifier.fillMaxWidth().background(OguriTheme.colors.backgroundTertiary).heightIn(min = 42.dp).padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(painterResource(oguri.composeapp.generated.resources.Res.drawable.ic_travel_offline), null, Modifier.size(18.dp), tint = OguriTheme.colors.textTertiary)
-                Text(offlineMessage, style = OguriTheme.typography.bodySmall, color = OguriTheme.colors.textSecondary)
-            }
-        }
-        if (!state.isOffline) Spacer(Modifier.height(5.dp))
+        if (state.isOffline) TravelOfflineBanner(stringResource(Res.string.travel_offline_snapshot)) else Spacer(Modifier.height(5.dp))
         TravelDaySelector(
             dates = dates,
             selectedDay = state.selectedDay,
