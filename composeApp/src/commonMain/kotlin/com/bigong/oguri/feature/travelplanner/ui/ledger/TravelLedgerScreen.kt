@@ -42,7 +42,7 @@ internal class LedgerActions(
     val closeEditor: () -> Unit,
     val updateDraft: ((ExpenseDraft) -> ExpenseDraft) -> Unit,
     val loadItinerary: () -> Unit,
-    val selectVisit: (TravelVisit, String) -> Unit,
+    val selectVisit: (TravelVisit, String?) -> Unit,
     val currency: (String) -> Unit,
     val retryRate: () -> Unit,
     val saveExpense: (Boolean) -> Unit,

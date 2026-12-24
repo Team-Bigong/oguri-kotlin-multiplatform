@@ -15,6 +15,7 @@ import com.bigong.oguri.core.ui.component.showOguriSnackbar
 import com.bigong.oguri.feature.travelplanner.ui.ledger.model.LedgerNotice
 import com.bigong.oguri.feature.travelplanner.ui.ledger.model.LedgerPage
 import com.bigong.oguri.domain.model.TravelLedgerFailure
+import com.bigong.oguri.domain.model.TravelPlace
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -29,6 +30,7 @@ internal fun ColumnScope.TravelLedgerRoute(
     snackbar: SnackbarHostState,
     page: LedgerPage,
     onOpenPage: (LedgerPage) -> Unit,
+    knownPlaces: Map<String, TravelPlace>,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -57,7 +59,7 @@ internal fun ColumnScope.TravelLedgerRoute(
             openEditor = { expense, day -> viewModel.openExpense(planId, expense, day) },
             closeEditor = viewModel::closeExpense,
             updateDraft = viewModel::updateDraft,
-            loadItinerary = { viewModel.loadItinerary(planId, language) },
+            loadItinerary = { viewModel.loadItinerary(planId, language, knownPlaces) },
             selectVisit = viewModel::selectVisit,
             currency = { viewModel.chooseCurrency(planId, it) },
             retryRate = { viewModel.refreshRate(planId) },
