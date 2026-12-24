@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.doThrow
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.never
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.verifyNoInteractions
 import org.mockito.Mockito.`when`
@@ -70,7 +71,7 @@ class TravelPlacesOverviewTest {
     @Test
     fun `장소 묶음은 상한을 넘기거나 여행 밖 장소를 포함하면 외부 호출 전에 거절한다`() {
         `when`(plans.placeIdsForPlan("member", trip)).thenReturn(listOf("first"))
-        assertThrows(IllegalArgumentException::class.java) { service.planPlaceBatch("member", trip, List(31) { "first" }, "ko") }
+        assertThrows(IllegalArgumentException::class.java) { service.planPlaceBatch("member", trip, List(91) { "first" }, "ko") }
         assertThrows(IllegalArgumentException::class.java) { service.planPlaceBatch("member", trip, listOf("outside"), "ko") }
         assertThrows(IllegalArgumentException::class.java) { service.planPlaceBatch("member", trip, emptyList(), "ko") }
         verifyNoInteractions(google)
@@ -83,6 +84,38 @@ class TravelPlacesOverviewTest {
         `when`(google.details("first", "ko")).thenReturn(CompletableFuture.completedFuture(place))
         assertEquals(listOf(place), service.planPlaceBatch("member", trip, listOf("first", "first"), "ko").places)
         verify(google).details("first", "ko")
+    }
+
+    @Test
+    fun `기존 앱의 장소 54개 묶음도 이름을 모두 반환한다`() {
+        val places = stubItinerary(54)
+
+        val response = service.planPlaceBatch("member", trip, places, "ko")
+
+        assertEquals(places, response.places.map { it.id })
+        assertFalse(response.incomplete)
+    }
+
+    @Test
+    fun `장소 상세 예산이 일부 남아 있으면 조회 가능한 이름부터 반환한다`() {
+        val places = stubItinerary(54)
+        val limited = TravelPlacesService(plans, google, SimpleMeterRegistry(), 35)
+
+        val response = limited.planPlaceBatch("member", trip, places, "ko")
+
+        assertEquals(places.take(35), response.places.map { it.id })
+        assertTrue(response.incomplete)
+        verify(google, never()).details(places[35], "ko")
+    }
+
+    private fun stubItinerary(size: Int): List<String> {
+        val places = List(size) { "place-${it + 1}" }
+        `when`(plans.placeIdsForPlan("member", trip)).thenReturn(places)
+        for (id in places) {
+            val place = TravelPlaceResponse(id, "Name for $id", null, null, null, emptyList())
+            `when`(google.details(id, "ko")).thenReturn(CompletableFuture.completedFuture(place))
+        }
+        return places
     }
 
     @Test
