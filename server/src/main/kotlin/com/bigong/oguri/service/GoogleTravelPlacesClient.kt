@@ -28,6 +28,7 @@ class GoogleTravelPlacesClient(
 ) {
     private val client: HttpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build()
     private val concurrentRequests: Semaphore = Semaphore(32)
+    private val detailsInFlight = mutableMapOf<Pair<String, String>, CompletableFuture<TravelPlaceResponse?>>()
 
     internal fun search(
         query: String,
@@ -67,12 +68,21 @@ class GoogleTravelPlacesClient(
     fun details(
         placeId: String,
         language: String,
-    ): CompletableFuture<TravelPlaceResponse?> =
-        request(
-            TravelPlacesOperation.DETAILS,
-            requestBuilder("/places/$placeId?languageCode=$language", PLACE_FIELDS).GET().build(),
-        )
-            .thenApply { node -> node?.let(::toPlace) }
+    ): CompletableFuture<TravelPlaceResponse?> {
+        val key = placeId to language
+        val pending = synchronized(detailsInFlight) {
+            detailsInFlight[key] ?: request(
+                TravelPlacesOperation.DETAILS,
+                requestBuilder("/places/$placeId?languageCode=$language", PLACE_FIELDS).GET().build(),
+            ).thenApply { node -> node?.let(::toPlace) }.also { lookup ->
+                detailsInFlight[key] = lookup
+                lookup.whenComplete { _, _ ->
+                    synchronized(detailsInFlight) { detailsInFlight.remove(key, lookup) }
+                }
+            }
+        }
+        return pending.copy()
+    }
 
     internal fun photoUrl(resourceName: String): String? {
         require(resourceName.length <= MAX_PHOTO_RESOURCE_LENGTH && PHOTO_RESOURCE_NAME.matches(resourceName))

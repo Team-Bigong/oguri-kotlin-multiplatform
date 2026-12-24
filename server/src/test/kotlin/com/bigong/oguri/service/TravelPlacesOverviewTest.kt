@@ -2,20 +2,27 @@ package com.bigong.oguri.service
 
 import com.bigong.oguri.dto.response.TravelPlaceAttribution
 import com.bigong.oguri.dto.response.TravelPlaceResponse
+import com.fasterxml.jackson.databind.ObjectMapper
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.doThrow
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.never
+import org.mockito.Mockito.times
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.verifyNoInteractions
 import org.mockito.Mockito.`when`
 import org.springframework.http.HttpStatus
+import org.springframework.test.util.ReflectionTestUtils
 import org.springframework.web.server.ResponseStatusException
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
 
@@ -24,6 +31,30 @@ class TravelPlacesOverviewTest {
     private val google = mock(GoogleTravelPlacesClient::class.java)
     private val service = TravelPlacesService(plans, google, SimpleMeterRegistry(), 300)
     private val trip = UUID.randomUUID()
+
+    @Test
+    fun `같은 장소와 언어의 동시 상세 조회는 Google 호출을 공유한다`() {
+        val client = GoogleTravelPlacesClient(ObjectMapper(), SimpleMeterRegistry(), "test-key")
+        val transport = mock(HttpClient::class.java)
+        ReflectionTestUtils.setField(client, "client", transport)
+        val response = CompletableFuture<HttpResponse<String>>()
+        `when`(transport.sendAsync(any(HttpRequest::class.java), any<HttpResponse.BodyHandler<String>>())).thenReturn(response)
+
+        val first = client.details("museum", "ko")
+        val second = client.details("museum", "ko")
+        verify(transport).sendAsync(any(HttpRequest::class.java), any<HttpResponse.BodyHandler<String>>())
+
+        @Suppress("UNCHECKED_CAST")
+        val result = mock(HttpResponse::class.java) as HttpResponse<String>
+        `when`(result.statusCode()).thenReturn(200)
+        `when`(result.body()).thenReturn("""{"id":"museum","displayName":{"text":"Museum"}}""")
+        response.complete(result)
+        assertEquals("Museum", first.join()?.name)
+        assertEquals("Museum", second.join()?.name)
+
+        assertEquals("Museum", client.details("museum", "ko").join()?.name)
+        verify(transport, times(2)).sendAsync(any(HttpRequest::class.java), any<HttpResponse.BodyHandler<String>>())
+    }
 
     @Test
     fun `장소 검색은 선택한 도시의 좌표를 사용하고 기존 여행은 도시 이름으로 검색한다`() {
