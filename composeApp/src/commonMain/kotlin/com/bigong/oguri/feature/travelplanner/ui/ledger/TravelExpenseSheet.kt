@@ -21,6 +21,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.bigong.oguri.core.designsystem.OguriTheme
+import com.bigong.oguri.core.ui.component.SkeletonBox
 import com.bigong.oguri.core.util.extension.noRippleClickable
 import com.bigong.oguri.domain.model.TravelExpense
 import com.bigong.oguri.domain.model.TravelExpenseCategory
@@ -304,7 +305,10 @@ private fun ExpenseAmountField(
                 LedgerMuted(stringResource(Res.string.ledger_rate_failed), Modifier.weight(1f))
                 TravelTextButton(onClick = onRateRetry, enabled = enabled) { Text(stringResource(Res.string.travel_retry)) }
             }
-            editor.rateLoading -> LinearProgressIndicator(Modifier.fillMaxWidth())
+            editor.rateLoading -> SkeletonBox(
+                Modifier.width(120.dp).height(14.dp).travelLoadingSemantics(),
+                RoundedCornerShape(4.dp),
+            )
             draft.currency != "KRW" -> {
                 val estimate = draft.estimateKrw(editor.rate)
                 val rate = editor.rate
@@ -356,7 +360,7 @@ private fun ExpenseDatePicker(ledger: TravelLedger, selected: TravelLedgerDay, o
 
 @Composable
 private fun LedgerPickerRow(
-    title: String,
+    title: String?,
     selected: Boolean,
     onClick: () -> Unit,
     leading: @Composable RowScope.() -> Unit = {},
@@ -366,12 +370,21 @@ private fun LedgerPickerRow(
     Row(
         Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(8.dp))
             .background(if (selected) colors.mintContainer else colors.backgroundSecondary)
-            .noRippleClickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp),
+            .noRippleClickable(onClick = onClick, enabled = title != null).padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         leading()
-        Text(title, Modifier.weight(1f), style = OguriTheme.typography.bodyMedium)
+        Box(Modifier.weight(1f)) {
+            if (title == null) {
+                SkeletonBox(
+                    Modifier.width(120.dp).height(18.dp).travelLoadingSemantics(),
+                    RoundedCornerShape(4.dp),
+                )
+            } else {
+                Text(title, style = OguriTheme.typography.bodyMedium)
+            }
+        }
         trailing()
         if (selected) Icon(painterResource(Res.drawable.ic_travel_check), null, Modifier.size(16.dp), tint = colors.success)
     }
@@ -387,7 +400,7 @@ private fun ItineraryExpensePicker(
 ) {
     val plan = state.plan
     when {
-        plan == null && state.loading -> TravelLoading(Modifier.fillMaxSize())
+        plan == null && state.loading -> TravelSearchResultsSkeleton()
         state.failed -> TravelLoadFailure(TravelPlanFailure.CONNECTION, onRetry)
         plan == null || plan.visits.isEmpty() -> Column(
             Modifier.fillMaxSize().padding(20.dp),
@@ -412,9 +425,7 @@ private fun ItineraryExpensePicker(
             LazyColumn(Modifier.fillMaxSize().padding(horizontal = 20.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
                 item {
                     LedgerMuted(stringResource(Res.string.ledger_places, plan.visits.size), Modifier.padding(bottom = 8.dp))
-                    if (state.loading) {
-                        LinearProgressIndicator(Modifier.fillMaxWidth())
-                    } else if (missingNames) {
+                    if (!state.loading && missingNames) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             LedgerMuted(stringResource(Res.string.ledger_place_names_unavailable), Modifier.weight(1f))
                             TravelTextButton(onClick = onRetry) { Text(stringResource(Res.string.travel_retry)) }
@@ -448,7 +459,8 @@ private fun ItineraryExpensePicker(
                     }
                     itemsIndexed(visits, key = { _, visit -> visit.id }) { index, visit ->
                         val name = visitNames[visit.id]
-                        val label = name ?: stringResource(Res.string.travel_visit_fallback, index + 1)
+                        val loadingName = state.loading && name == null && visit.details.googlePlaceId != null
+                        val label = if (loadingName) null else name ?: stringResource(Res.string.travel_visit_fallback, index + 1)
                         LedgerPickerRow(label, selected == visit.id, { onSelect(visit, name) }, leading = {
                             TravelVisitNumber((index + 1).toString(), travelDayMarkerColors(day))
                         }) {
