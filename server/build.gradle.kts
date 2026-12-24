@@ -8,7 +8,7 @@ plugins {
 }
 
 group = "com.bigong.oguri"
-version = "1.0.0"
+version = "1.0.1"
 
 springBoot {
     mainClass.set("com.bigong.oguri.Application")
