@@ -60,6 +60,8 @@ internal class TravelLedgerViewModel(
     val notices: SharedFlow<LedgerNotice> = mutableNotices
     private var rateJob: Job? = null
     private var itineraryJob: Job? = null
+    private var itineraryPlaceContext: Pair<String, String>? = null
+    private var itineraryPlaces: Map<String, TravelPlace> = emptyMap()
     private var retryJob: Job? = null
     private var generation = 0L
 
@@ -168,7 +170,12 @@ internal class TravelLedgerViewModel(
 
     fun loadItinerary(planId: String, language: String, knownPlaces: Map<String, TravelPlace> = emptyMap()) {
         if (state.value.editor == null || itineraryJob?.isActive == true) return
-        val previous = state.value.itinerary
+        val context = planId to language
+        val previous = state.value.itinerary.takeIf { itineraryPlaceContext == context } ?: LedgerItinerary()
+        if (itineraryPlaceContext != context) {
+            itineraryPlaceContext = context
+            itineraryPlaces = emptyMap()
+        }
         mutableState.update { it.copy(itinerary = previous.copy(loading = true, failed = false)) }
         itineraryJob = viewModelScope.launch {
             val plan = try {
@@ -180,7 +187,8 @@ internal class TravelLedgerViewModel(
             }
             currentCoroutineContext().ensureActive()
             val ids = plan.visits.mapNotNull { it.details.googlePlaceId }.toSet()
-            val available = (knownPlaces + previous.places).filterKeys { it in ids }
+            val available = (knownPlaces + itineraryPlaces).filterKeys { it in ids }
+            itineraryPlaces = available
             mutableState.update { it.copy(itinerary = LedgerItinerary(plan, available, loading = true)) }
             for (batch in (ids - available.keys).chunked(30)) {
                 val result = try {
@@ -190,9 +198,8 @@ internal class TravelLedgerViewModel(
                     break
                 }
                 currentCoroutineContext().ensureActive()
-                mutableState.update {
-                    it.copy(itinerary = it.itinerary.copy(places = it.itinerary.places + result.places.filterKeys { id -> id in batch }))
-                }
+                itineraryPlaces = itineraryPlaces + result.places.filterKeys { it in batch }
+                mutableState.update { it.copy(itinerary = it.itinerary.copy(places = itineraryPlaces)) }
             }
             currentCoroutineContext().ensureActive()
             mutableState.update { it.copy(itinerary = it.itinerary.copy(loading = false)) }
@@ -362,6 +369,8 @@ internal class TravelLedgerViewModel(
         generation++
         rateJob?.cancel()
         itineraryJob?.cancel()
+        itineraryPlaceContext = null
+        itineraryPlaces = emptyMap()
         mutableState.value = TravelLedgerUiState(loading = false, failure = TravelLedgerFailure.UNAVAILABLE)
     }
 }

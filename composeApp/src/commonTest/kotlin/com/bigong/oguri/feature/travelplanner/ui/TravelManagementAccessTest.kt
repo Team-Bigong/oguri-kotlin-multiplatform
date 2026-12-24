@@ -64,6 +64,14 @@ class TravelManagementAccessTest {
         viewModel.selectVisit(visits.last(), name)
         assertEquals("Name for ${ids.last()}", viewModel.state.value.editor?.draft?.description)
         assertEquals(visits.last().id, viewModel.state.value.editor?.draft?.visitId)
+
+        viewModel.closeExpense()
+        viewModel.openExpense("plan", null, null)
+        viewModel.loadItinerary("plan", "ko")
+        advanceUntilIdle()
+
+        assertEquals(ids.chunked(30) + listOf(ids.drop(30)), batches)
+        assertEquals(ids.toSet(), viewModel.state.value.itinerary.places.keys)
     }
 
     @Test
