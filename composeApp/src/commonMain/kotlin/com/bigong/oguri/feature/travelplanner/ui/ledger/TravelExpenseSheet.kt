@@ -5,6 +5,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -54,20 +55,36 @@ internal fun TravelExpenseSheet(
     var picker by remember(editor.base?.id) { mutableStateOf<ExpensePicker?>(null) }
     var discardConfirmation by remember { mutableStateOf(false) }
     var deleteConfirmation by remember { mutableStateOf(false) }
+    val pickingItinerary = picker == ExpensePicker.ITINERARY
+    val formScroll = rememberScrollState()
     val close = {
         when {
+            pickingItinerary -> picker = null
             state.pending != null -> actions.closeEditor()
             editor.dirty -> discardConfirmation = true
             else -> actions.closeEditor()
         }
     }
     LedgerSheet(
-        stringResource(if (editor.base == null) Res.string.ledger_add else Res.string.ledger_edit),
+        stringResource(
+            when {
+                pickingItinerary -> Res.string.ledger_from_itinerary
+                editor.base == null -> Res.string.ledger_add
+                else -> Res.string.ledger_edit
+            },
+        ),
         onClose = close,
-        canSwipeClose = !editor.dirty && state.pending == null,
+        canSwipeClose = !pickingItinerary && !editor.dirty && state.pending == null,
         busy = state.saving,
-        containsInput = true,
+        containsInput = !pickingItinerary,
     ) {
+        if (pickingItinerary) {
+            ItineraryExpensePicker(
+                state.itinerary, draft.visitId, onClose = close, onRetry = actions.loadItinerary,
+                onSelect = { visit, name -> actions.selectVisit(visit, name); picker = null },
+            )
+            return@LedgerSheet
+        }
         val focus = LocalFocusManager.current
         val keyboard = LocalSoftwareKeyboardController.current
         val keyboardVisible = ledgerKeyboardVisible()
@@ -77,7 +94,7 @@ internal fun TravelExpenseSheet(
             picker = target
         }
         Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(formScroll).padding(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             val conflict = editor.conflict
@@ -247,11 +264,7 @@ internal fun TravelExpenseSheet(
             actions.updateDraft { it.copy(date = day.date) }
             picker = null
         }
-        ExpensePicker.ITINERARY -> ItineraryExpensePicker(
-            state.itinerary, draft.visitId, onClose = { picker = null }, onRetry = actions.loadItinerary,
-            onSelect = { visit, name -> actions.selectVisit(visit, name); picker = null },
-        )
-        null -> Unit
+        ExpensePicker.ITINERARY, null -> Unit
     }
 }
 
@@ -370,77 +383,82 @@ private fun ItineraryExpensePicker(
     selected: String?,
     onClose: () -> Unit,
     onRetry: () -> Unit,
-    onSelect: (TravelVisit, String) -> Unit,
+    onSelect: (TravelVisit, String?) -> Unit,
 ) {
     val plan = state.plan
-    LedgerSheet(stringResource(Res.string.ledger_from_itinerary), onClose) {
-        when {
-            state.loading -> TravelLoading(Modifier.fillMaxSize())
-            state.failed -> TravelLoadFailure(TravelPlanFailure.CONNECTION, onRetry)
-            plan == null || plan.visits.isEmpty() -> Column(
-                Modifier.fillMaxSize().padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(stringResource(Res.string.ledger_no_places), style = OguriTheme.typography.cardTitle)
-                TravelOutlineButton(onClick = onClose) { Text(stringResource(Res.string.ledger_direct_input)) }
+    when {
+        plan == null && state.loading -> TravelLoading(Modifier.fillMaxSize())
+        state.failed -> TravelLoadFailure(TravelPlanFailure.CONNECTION, onRetry)
+        plan == null || plan.visits.isEmpty() -> Column(
+            Modifier.fillMaxSize().padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(stringResource(Res.string.ledger_no_places), style = OguriTheme.typography.cardTitle)
+            TravelOutlineButton(onClick = onClose) { Text(stringResource(Res.string.ledger_direct_input)) }
+        }
+        else -> {
+            val groups = remember(plan.visits) { plan.visits.groupBy { it.dayNumber }.toSortedDayGroups() }
+            val scene = remember(plan, state.places) { travelOverviewScene(plan.visits, state.places, null) }
+            var mapFailed by remember(scene) { mutableStateOf(false) }
+            val mapVisible = !state.loading && scene.markers.isNotEmpty() && !mapFailed
+            val visitsById = remember(plan) { plan.visits.associateBy { it.id } }
+            val visitNames = remember(plan.visits, state.places) {
+                plan.visits.associate { visit ->
+                    visit.id to (visit.details.name ?: state.places[visit.details.googlePlaceId]?.name)
+                }
             }
-            else -> {
-                val groups = remember(plan.visits) { plan.visits.groupBy { it.dayNumber }.toSortedDayGroups() }
-                val scene = remember(plan, state.places) { travelOverviewScene(plan.visits, state.places, null) }
-                var mapFailed by remember(scene) { mutableStateOf(false) }
-                val mapVisible = scene.markers.isNotEmpty() && !mapFailed
-                val visitsById = remember(plan) { plan.visits.associateBy { it.id } }
-                val visitNames = groups.flatMap { (_, visits) ->
-                    visits.mapIndexed { index, visit ->
-                        visit.id to (
-                            state.places[visit.details.googlePlaceId]?.name ?: visit.details.name
-                                ?: stringResource(Res.string.travel_visit_fallback, index + 1)
-                        )
+            val missingNames = plan.visits.any { it.details.googlePlaceId != null && visitNames[it.id] == null }
+            LazyColumn(Modifier.fillMaxSize().padding(horizontal = 20.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
+                item {
+                    LedgerMuted(stringResource(Res.string.ledger_places, plan.visits.size), Modifier.padding(bottom = 8.dp))
+                    if (state.loading) {
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                    } else if (missingNames) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            LedgerMuted(stringResource(Res.string.ledger_place_names_unavailable), Modifier.weight(1f))
+                            TravelTextButton(onClick = onRetry) { Text(stringResource(Res.string.travel_retry)) }
+                        }
                     }
-                }.toMap()
-                LazyColumn(Modifier.fillMaxSize().padding(horizontal = 20.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
-                    item {
-                        LedgerMuted(stringResource(Res.string.ledger_places, plan.visits.size), Modifier.padding(bottom = 8.dp))
-                        if (mapVisible) {
-                            PlatformTravelMap(
-                                scene = scene, viewportRequest = 1, focusedVisitId = selected,
-                                onMarkerClick = { id -> visitsById[id]?.let { onSelect(it, visitNames.getValue(id)) } },
-                                onUnavailable = { mapFailed = true },
-                                modifier = Modifier.fillMaxWidth().height(168.dp).clip(RoundedCornerShape(8.dp)),
-                            )
-                            FlowRow(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                groups.forEach { (day, _) ->
-                                    if (day > 0) {
-                                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                            Box(Modifier.size(8.dp).background(travelDayMarkerColors(day).fill, RoundedCornerShape(50)))
-                                            LedgerMuted(stringResource(Res.string.travel_day_number, day))
-                                        }
+                    if (mapVisible) {
+                        PlatformTravelMap(
+                            scene = scene, viewportRequest = 1, focusedVisitId = selected,
+                            onMarkerClick = { id -> visitsById[id]?.let { onSelect(it, visitNames[id]) } },
+                            onUnavailable = { mapFailed = true },
+                            modifier = Modifier.fillMaxWidth().height(168.dp).clip(RoundedCornerShape(8.dp)),
+                        )
+                        FlowRow(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            groups.forEach { (day, _) ->
+                                if (day > 0) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Box(Modifier.size(8.dp).background(travelDayMarkerColors(day).fill, RoundedCornerShape(50)))
+                                        LedgerMuted(stringResource(Res.string.travel_day_number, day))
                                     }
                                 }
                             }
                         }
                     }
-                    groups.forEach { (day, visits) ->
-                        item(key = "day-$day") {
-                            val label = if (day in 1..plan.summary.details.dates.dayCount) {
-                                ledgerDayLabel(TravelLedgerDay(TravelLedgerDayKind.TRIP_DAY, plan.summary.details.dates.dateOn(day).toString(), day))
-                            } else stringResource(Res.string.ledger_date_unassigned)
-                            Text(label, Modifier.padding(vertical = 8.dp), style = OguriTheme.typography.cardSubtitle)
-                        }
-                        items(visits, key = { it.id }) { visit ->
-                            val name = visitNames.getValue(visit.id)
-                            LedgerPickerRow(name, selected == visit.id, { onSelect(visit, name) }, leading = {
-                                TravelVisitNumber((visits.indexOf(visit) + 1).toString(), travelDayMarkerColors(day))
-                            }) {
-                                visit.details.category?.let { LedgerMuted(stringResource(it.label())) }
-                            }
+                }
+                groups.forEach { (day, visits) ->
+                    item(key = "day-$day") {
+                        val label = if (day in 1..plan.summary.details.dates.dayCount) {
+                            ledgerDayLabel(TravelLedgerDay(TravelLedgerDayKind.TRIP_DAY, plan.summary.details.dates.dateOn(day).toString(), day))
+                        } else stringResource(Res.string.ledger_date_unassigned)
+                        Text(label, Modifier.padding(vertical = 8.dp), style = OguriTheme.typography.cardSubtitle)
+                    }
+                    itemsIndexed(visits, key = { _, visit -> visit.id }) { index, visit ->
+                        val name = visitNames[visit.id]
+                        val label = name ?: stringResource(Res.string.travel_visit_fallback, index + 1)
+                        LedgerPickerRow(label, selected == visit.id, { onSelect(visit, name) }, leading = {
+                            TravelVisitNumber((index + 1).toString(), travelDayMarkerColors(day))
+                        }) {
+                            visit.details.category?.let { LedgerMuted(stringResource(it.label())) }
                         }
                     }
-                    val attributions = state.places.values.flatMap { it.attributions }
-                    if (attributions.isNotEmpty() || state.places.isNotEmpty() && !mapVisible) {
-                        item { GooglePlacesAttribution(attributions, includeGoogleBranding = !mapVisible) }
-                    }
+                }
+                val attributions = state.places.values.flatMap { it.attributions }
+                if (attributions.isNotEmpty() || state.places.isNotEmpty() && !mapVisible) {
+                    item { GooglePlacesAttribution(attributions, includeGoogleBranding = !mapVisible) }
                 }
             }
         }

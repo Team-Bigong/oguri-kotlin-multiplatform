@@ -33,6 +33,7 @@
     <string name="ledger_from_itinerary">일정에서 고르기</string>
     <string name="ledger_category_required">카테고리를 골라 주세요</string>
     <string name="ledger_places">장소 %1$d곳</string>
+    <string name="ledger_place_names_unavailable">일부 장소 이름을 불러오지 못했어요.</string>
     <string name="ledger_no_places">일정에 추가한 장소가 없어요</string>
     <string name="ledger_direct_input">직접 입력</string>
     <string name="ledger_date">날짜</string>

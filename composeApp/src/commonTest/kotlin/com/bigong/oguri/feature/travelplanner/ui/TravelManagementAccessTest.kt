@@ -23,6 +23,58 @@ class TravelManagementAccessTest {
     @AfterTest fun reset() = Dispatchers.resetMain()
 
     @Test
+    fun ledgerResolvesLargeItinerariesAndRetriesOnlyMissingNames() = runTest {
+        val visits = List(54) { index ->
+            TravelVisit(
+                "visit-$index", index / 18 + 1,
+                TravelVisitDetails(null, null, null, null, googlePlaceId = "place-$index"), 1,
+            )
+        }
+        val ids = visits.map { requireNotNull(it.details.googlePlaceId) }
+        val plans = ManagementPlans().apply { this.visits = visits }
+        val batches = mutableListOf<List<String>>()
+        var failSecondBatch = true
+        val places = object : TravelPlaceRepository by UnusedLedgerPlaces() {
+            override suspend fun forPlan(planId: String, language: String, placeIds: List<String>): TravelDayPlaces {
+                batches += placeIds
+                if (failSecondBatch && placeIds == ids.drop(30)) throw TravelPlanException(TravelPlanFailure.CONNECTION)
+                return TravelDayPlaces(placeIds.associateWith { TravelPlace(it, "Name for $it", null, null, emptyList()) }, false)
+            }
+        }
+        val viewModel = TravelLedgerViewModel(ManagementLedger(), plans, places)
+        viewModel.refresh("plan")
+        viewModel.openExpense("plan", null, null)
+        viewModel.updateDraft { it.copy(description = "My description") }
+        viewModel.loadItinerary("plan", "ko")
+        advanceUntilIdle()
+
+        assertEquals(ids.chunked(30), batches)
+        assertEquals(ids.take(30).toSet(), viewModel.state.value.itinerary.places.keys)
+        assertFalse(viewModel.state.value.itinerary.loading)
+        viewModel.selectVisit(visits.last(), null)
+        assertEquals("My description", viewModel.state.value.editor?.draft?.description)
+
+        failSecondBatch = false
+        viewModel.loadItinerary("plan", "ko")
+        advanceUntilIdle()
+
+        assertEquals(ids.chunked(30) + listOf(ids.drop(30)), batches)
+        assertEquals(ids.toSet(), viewModel.state.value.itinerary.places.keys)
+        val name = viewModel.state.value.itinerary.places.getValue(ids.last()).name
+        viewModel.selectVisit(visits.last(), name)
+        assertEquals("Name for ${ids.last()}", viewModel.state.value.editor?.draft?.description)
+        assertEquals(visits.last().id, viewModel.state.value.editor?.draft?.visitId)
+
+        viewModel.closeExpense()
+        viewModel.openExpense("plan", null, null)
+        viewModel.loadItinerary("plan", "ko")
+        advanceUntilIdle()
+
+        assertEquals(ids.chunked(30) + listOf(ids.drop(30)), batches)
+        assertEquals(ids.toSet(), viewModel.state.value.itinerary.places.keys)
+    }
+
+    @Test
     fun ledgerEditRetriesTheSameCommandThenRebasesAnExplicitOverwrite() = runTest {
         val repository = ManagementLedger()
         val viewModel = TravelLedgerViewModel(repository, ManagementPlans(), UnusedLedgerPlaces())
@@ -490,6 +542,7 @@ private class ManagementPlans : TravelPlanRepository {
         kind: com.bigong.oguri.domain.model.TravelUsageActivity,
     ) = Unit
 
+    var visits: List<TravelVisit> = emptyList()
     var barrier: CompletableDeferred<Unit>? = null
     var failureAfterRead: TravelPlanFailure? = null
 
@@ -509,7 +562,7 @@ private class ManagementPlans : TravelPlanRepository {
                 ),
                 1,
                 emptyMap(),
-                emptyList(),
+                visits,
             )
         }
 
