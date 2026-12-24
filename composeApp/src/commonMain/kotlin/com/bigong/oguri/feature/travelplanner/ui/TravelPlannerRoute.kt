@@ -220,6 +220,7 @@ internal fun TravelPlanRoute(
                 snackbar = snackbarHostState,
                 page = LedgerPage.valueOf(ledgerPage),
                 onOpenPage = { ledgerPage = it.name },
+                knownPlaces = state.dayPlaces.takeIf { state.dayPlacesLanguage == language }.orEmpty(),
             )
         },
         referenceCoordinates = referenceCoordinates,

@@ -33,6 +33,7 @@ import com.bigong.oguri.domain.model.TravelUsageActivity
 import dev.zacsweers.metro.Inject
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
+import io.ktor.client.plugins.timeout
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -125,7 +126,10 @@ internal class KtorTravelPlanRemoteDataSource(
 
     suspend fun get(planId: String): TravelPlanResponse =
         authRequestExecutor.executeForSession(sessionVersion) { token ->
-            httpClient.get("$BASE_URL$TRIPS_PATH/$planId") { attributes.put(RequestAccessToken, token) }.body()
+            httpClient.get("$BASE_URL$TRIPS_PATH/$planId") {
+                timeout { requestTimeoutMillis = TRIP_REQUEST_TIMEOUT_MS }
+                attributes.put(RequestAccessToken, token)
+            }.body()
         }
 
     suspend fun getIfChanged(
@@ -136,6 +140,7 @@ internal class KtorTravelPlanRemoteDataSource(
             val response =
                 httpClient.get("$BASE_URL$TRIPS_PATH/$planId") {
                     attributes.put(RequestAccessToken, token)
+                    timeout { requestTimeoutMillis = TRIP_REQUEST_TIMEOUT_MS }
                     parameter("knownRevision", knownRevision)
                 }
             if (response.status == HttpStatusCode.NoContent) null else response.body()
@@ -148,6 +153,7 @@ internal class KtorTravelPlanRemoteDataSource(
         usageRequest { token, usageSession ->
             httpClient
                 .post("$BASE_URL$TRIPS_PATH/$planId/commands") {
+                    timeout { requestTimeoutMillis = TRIP_REQUEST_TIMEOUT_MS }
                     attributes.put(RequestAccessToken, token)
                     header("X-Travel-Session", usageSession)
                     contentType(ContentType.Application.Json)
@@ -164,6 +170,7 @@ internal class KtorTravelPlanRemoteDataSource(
         authRequestExecutor.executeForSession(sessionVersion) { token ->
             httpClient
                 .post("$BASE_URL$TRIPS_PATH/$planId/places/search") {
+                    timeout { requestTimeoutMillis = TRIP_REQUEST_TIMEOUT_MS }
                     attributes.put(RequestAccessToken, token)
                     contentType(ContentType.Application.Json)
                     setBody(TravelPlaceSearchRequest(query, language, city, includePhoto = true))
@@ -188,6 +195,7 @@ internal class KtorTravelPlanRemoteDataSource(
         authRequestExecutor.executeForSession(sessionVersion) { token ->
             httpClient
                 .post("$BASE_URL$TRIPS_PATH/$planId/places/details") {
+                    timeout { requestTimeoutMillis = TRIP_REQUEST_TIMEOUT_MS }
                     attributes.put(RequestAccessToken, token)
                     contentType(ContentType.Application.Json)
                     setBody(TravelPlaceBatchRequest(placeIds, language))
@@ -202,6 +210,7 @@ internal class KtorTravelPlanRemoteDataSource(
         authRequestExecutor.executeForSession(sessionVersion) { token ->
             httpClient
                 .get("$BASE_URL$TRIPS_PATH/$planId/days/$dayNumber/places") {
+                    timeout { requestTimeoutMillis = TRIP_REQUEST_TIMEOUT_MS }
                     attributes.put(RequestAccessToken, token)
                     parameter("language", language)
                 }.body()
@@ -338,6 +347,7 @@ internal class KtorTravelPlanRemoteDataSource(
         }
 
     private companion object {
+        const val TRIP_REQUEST_TIMEOUT_MS: Long = 20_000
         const val CITIES_PATH: String = "/api/v1/travel-places/cities"
         const val INVITES_PATH: String = "/api/v1/trip-invites"
         const val TRIPS_PATH: String = "/api/v1/trips"

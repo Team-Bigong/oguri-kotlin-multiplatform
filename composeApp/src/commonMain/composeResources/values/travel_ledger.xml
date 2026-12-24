@@ -33,6 +33,7 @@
     <string name="ledger_from_itinerary">Choose from itinerary</string>
     <string name="ledger_category_required">Choose a category</string>
     <string name="ledger_places">%1$d places</string>
+    <string name="ledger_place_names_unavailable">Some place names couldn’t load.</string>
     <string name="ledger_no_places">Your itinerary has no places yet.</string>
     <string name="ledger_direct_input">Enter manually</string>
     <string name="ledger_date">Date</string>

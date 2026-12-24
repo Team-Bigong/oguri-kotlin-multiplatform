@@ -21,6 +21,7 @@ import dev.zacsweers.metro.Inject
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.ResponseException
+import io.ktor.client.plugins.timeout
 import io.ktor.client.request.request
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
@@ -125,6 +126,7 @@ internal class DefaultTravelLedgerRepository(
         try {
             auth.executeForSession(sessionVersion) { token ->
                 client.request("$BASE_URL/api/v1/trips/${planId.encodeURLPathPart()}/ledger$suffix") {
+                    timeout { requestTimeoutMillis = 20_000 }
                     method = verb
                     attributes.put(RequestAccessToken, token)
                     if (body != null) {

@@ -33,6 +33,7 @@
     <string name="ledger_from_itinerary">从行程中选择</string>
     <string name="ledger_category_required">请选择类别</string>
     <string name="ledger_places">%1$d 个地点</string>
+    <string name="ledger_place_names_unavailable">部分地点名称未能加载。</string>
     <string name="ledger_no_places">行程中还没有地点</string>
     <string name="ledger_direct_input">手动输入</string>
     <string name="ledger_date">日期</string>
