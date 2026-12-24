@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.kotlinJvm)
     alias(libs.plugins.springBoot)
@@ -8,7 +10,12 @@ plugins {
 }
 
 group = "com.bigong.oguri"
-version = "1.0.1"
+val versionProperties = Properties().apply {
+    load(providers.fileContents(rootProject.layout.projectDirectory.file("version.properties")).asText.get().reader())
+}
+version = requireNotNull(versionProperties.getProperty("MARKETING_VERSION")?.trim()?.takeIf { it.isNotEmpty() }) {
+    "MARKETING_VERSION is missing in version.properties."
+}
 
 springBoot {
     mainClass.set("com.bigong.oguri.Application")
@@ -41,10 +48,6 @@ dependencies {
     runtimeOnly(libs.postgresql)
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
-}
-
-tasks.withType<org.springframework.boot.gradle.tasks.bundling.BootJar> {
-    archiveFileName.set("server-1.0.0.jar")
 }
 
 tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile>().configureEach {
