@@ -75,7 +75,7 @@ class TravelPlacesService(
         language: String,
     ): TravelDayPlacesResponse {
         val allowed = plans.placeIdsForPlan(memberId, tripId).toSet()
-        require(placeIds.size in 1..MAX_DETAILS_BATCH && placeIds.all { it in allowed })
+        require(placeIds.size in 1..MEMBER_REQUESTS_PER_MINUTE && placeIds.all { it in allowed })
         return details(memberId, placeIds.distinct(), language)
     }
 
@@ -85,13 +85,15 @@ class TravelPlacesService(
         language: String,
     ): TravelDayPlacesResponse {
         if (placeIds.isEmpty()) return TravelDayPlacesResponse(emptyList(), false)
-        reserve(memberId, placeIds.size, TravelPlacesOperation.DETAILS)
+        val granted = reserve(memberId, placeIds.size, TravelPlacesOperation.DETAILS, allowPartial = true)
         val locale = supportedLanguage(language)
-        val results =
-            placeIds
-                .map { google.details(it, locale).handle { place, error -> place to (error != null) } }
-                .map { it.join() }
-        return TravelDayPlacesResponse(results.mapNotNull { it.first }, results.any { it.first == null || it.second })
+        // Older clients send the full itinerary. Keep the provider fan-out bounded per group.
+        val places = placeIds.take(granted).chunked(MAX_CONCURRENT_DETAILS).flatMap { group ->
+            group
+                .map { google.details(it, locale).exceptionally { null } }
+                .mapNotNull { it.join() }
+        }
+        return TravelDayPlacesResponse(places, places.size != placeIds.size)
     }
 
     @Synchronized
@@ -99,7 +101,8 @@ class TravelPlacesService(
         memberId: String,
         count: Int,
         operation: TravelPlacesOperation,
-    ) {
+        allowPartial: Boolean = false,
+    ): Int {
         val minute = Instant.now().epochSecond / SECONDS_PER_MINUTE
         if (minute != currentMinute) {
             currentMinute = minute
@@ -107,12 +110,16 @@ class TravelPlacesService(
             memberRequests.clear()
         }
         val memberTotal = memberRequests[memberId] ?: 0
-        if (totalRequests + count > requestsPerMinute || memberTotal + count > MEMBER_REQUESTS_PER_MINUTE) {
-            metrics.counter("oguri.travel.places.rejected", "operation", operation.tag, "reason", "budget").increment(count.toDouble())
-            throw ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS)
+        val available = minOf(requestsPerMinute - totalRequests, MEMBER_REQUESTS_PER_MINUTE - memberTotal).coerceAtLeast(0)
+        val granted = if (allowPartial) minOf(count, available) else if (count <= available) count else 0
+        if (granted < count) {
+            metrics.counter("oguri.travel.places.rejected", "operation", operation.tag, "reason", "budget")
+                .increment((count - granted).toDouble())
         }
-        totalRequests += count
-        memberRequests[memberId] = memberTotal + count
+        if (granted == 0) throw ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS)
+        totalRequests += granted
+        memberRequests[memberId] = memberTotal + granted
+        return granted
     }
 
     private fun supportedLanguage(language: String): String =
@@ -124,7 +131,7 @@ class TravelPlacesService(
         }
 
     private companion object {
-        const val MAX_DETAILS_BATCH: Int = 30
+        const val MAX_CONCURRENT_DETAILS: Int = 30
         const val SECONDS_PER_MINUTE: Long = 60
         const val MEMBER_REQUESTS_PER_MINUTE: Int = 90
     }
