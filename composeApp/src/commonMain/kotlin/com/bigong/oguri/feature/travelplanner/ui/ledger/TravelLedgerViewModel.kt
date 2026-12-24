@@ -14,6 +14,7 @@ import com.bigong.oguri.domain.model.TravelLedgerFailure
 import com.bigong.oguri.domain.model.TravelLedgerLeavePreview
 import com.bigong.oguri.domain.model.TravelLedgerMutation
 import com.bigong.oguri.domain.model.TravelLedgerTransfer
+import com.bigong.oguri.domain.model.TravelPlace
 import com.bigong.oguri.domain.model.TravelPlanException
 import com.bigong.oguri.domain.model.TravelVisit
 import com.bigong.oguri.domain.repository.TravelLedgerRepository
@@ -29,7 +30,9 @@ import com.bigong.oguri.feature.travelplanner.ui.ledger.model.WON_LEDGER_RATE
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -117,6 +120,7 @@ internal class TravelLedgerViewModel(
 
     private fun installEditor(planId: String, draft: ExpenseDraft, expense: TravelExpense?) {
         rateJob?.cancel()
+        itineraryJob?.cancel()
         val rate = expense?.rate ?: WON_LEDGER_RATE.takeIf { draft.currency == it.currencyCode }
         mutableState.update {
             it.copy(editor = ExpenseEditor(draft, draft, expense, rate), itinerary = LedgerItinerary())
@@ -162,33 +166,44 @@ internal class TravelLedgerViewModel(
         mutableState.update { it.copy(editor = null, itinerary = LedgerItinerary()) }
     }
 
-    fun loadItinerary(planId: String, language: String) {
-        if (itineraryJob?.isActive == true || state.value.itinerary.plan != null) return
-        mutableState.update { it.copy(itinerary = LedgerItinerary(loading = true)) }
+    fun loadItinerary(planId: String, language: String, knownPlaces: Map<String, TravelPlace> = emptyMap()) {
+        if (state.value.editor == null || itineraryJob?.isActive == true) return
+        val previous = state.value.itinerary
+        mutableState.update { it.copy(itinerary = previous.copy(loading = true, failed = false)) }
         itineraryJob = viewModelScope.launch {
-            try {
-                val plan = plans.get(planId)
-                mutableState.update { it.copy(itinerary = LedgerItinerary(plan)) }
-                val ids = plan.visits.mapNotNull { it.details.googlePlaceId }.distinct()
-                if (ids.isNotEmpty()) {
-                    try {
-                        val details = places.forPlan(planId, language, ids)
-                        mutableState.update { it.copy(itinerary = LedgerItinerary(plan, details.places)) }
-                    } catch (_: TravelPlanException) {
-                        // The saved itinerary remains selectable while the map service is unavailable.
-                    }
-                }
+            val plan = try {
+                previous.plan ?: plans.get(planId)
             } catch (_: TravelPlanException) {
+                currentCoroutineContext().ensureActive()
                 mutableState.update { it.copy(itinerary = LedgerItinerary(failed = true)) }
+                return@launch
             }
+            currentCoroutineContext().ensureActive()
+            val ids = plan.visits.mapNotNull { it.details.googlePlaceId }.toSet()
+            val available = (knownPlaces + previous.places).filterKeys { it in ids }
+            mutableState.update { it.copy(itinerary = LedgerItinerary(plan, available, loading = true)) }
+            for (batch in (ids - available.keys).chunked(30)) {
+                val result = try {
+                    places.forPlan(planId, language, batch)
+                } catch (_: TravelPlanException) {
+                    // Keep the itinerary and the names that have already loaded.
+                    break
+                }
+                currentCoroutineContext().ensureActive()
+                mutableState.update {
+                    it.copy(itinerary = it.itinerary.copy(places = it.itinerary.places + result.places.filterKeys { id -> id in batch }))
+                }
+            }
+            currentCoroutineContext().ensureActive()
+            mutableState.update { it.copy(itinerary = it.itinerary.copy(loading = false)) }
         }
     }
 
-    fun selectVisit(visit: TravelVisit, name: String) {
+    fun selectVisit(visit: TravelVisit, name: String?) {
         val dates = state.value.ledger?.dates ?: return
         updateDraft {
             it.copy(
-                description = name,
+                description = name?.take(150) ?: it.description,
                 visitId = visit.id,
                 date = if (visit.dayNumber in 1..dates.dayCount) dates.dateOn(visit.dayNumber).toString() else it.date,
                 category = TravelExpenseCategory.fromVisit(visit.details.category) ?: it.category,

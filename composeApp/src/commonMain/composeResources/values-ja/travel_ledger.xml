@@ -33,6 +33,7 @@
     <string name="ledger_from_itinerary">旅程から選ぶ</string>
     <string name="ledger_category_required">カテゴリを選んでください</string>
     <string name="ledger_places">%1$dか所</string>
+    <string name="ledger_place_names_unavailable">一部の場所の名前を読み込めませんでした。</string>
     <string name="ledger_no_places">旅程に追加した場所がありません</string>
     <string name="ledger_direct_input">手入力する</string>
     <string name="ledger_date">日付</string>
