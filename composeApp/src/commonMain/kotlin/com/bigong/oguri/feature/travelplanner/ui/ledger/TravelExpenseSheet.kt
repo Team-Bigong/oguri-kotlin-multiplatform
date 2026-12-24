@@ -401,7 +401,7 @@ private fun ItineraryExpensePicker(
             val groups = remember(plan.visits) { plan.visits.groupBy { it.dayNumber }.toSortedDayGroups() }
             val scene = remember(plan, state.places) { travelOverviewScene(plan.visits, state.places, null) }
             var mapFailed by remember(scene) { mutableStateOf(false) }
-            val mapVisible = scene.markers.isNotEmpty() && !mapFailed
+            val mapVisible = !state.loading && scene.markers.isNotEmpty() && !mapFailed
             val visitsById = remember(plan) { plan.visits.associateBy { it.id } }
             val visitNames = remember(plan.visits, state.places) {
                 plan.visits.associate { visit ->
